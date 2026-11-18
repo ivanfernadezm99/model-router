@@ -7,6 +7,7 @@ def test_happy():
     r = Registry("config.yaml").load()
     assert r.resolve("coder-14b-100k")["port"] == 8082
     assert r.resolve("sdxl")["port"] == 8188
+    assert r.resolve("qwen3-27b-flagship")["port"] == 8082
 
 
 def test_unknown():
@@ -24,17 +25,17 @@ def test_resolves_regardless_of_cwd(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     r = Registry().load()
     assert len(r.models) > 0
-    assert r.resolve("vision-7b")["port"] == 8083
+    assert r.resolve("qwen3-27b-flagship")["port"] == 8082
 
 
 def test_resolve_is_case_insensitive():
     r = Registry().load()
-    assert r.resolve("CODER-30B-A3B")["port"] == 8082
+    assert r.resolve("QWEN3-27B-FLAGSHIP")["port"] == 8082
 
 
 def test_resolve_strips_whitespace():
     r = Registry().load()
-    assert r.resolve("  vision-7b  ")["port"] == 8083
+    assert r.resolve("  qwen3-27b-flagship  ")["port"] == 8082
 
 
 def test_registry_load_is_not_silently_empty(tmp_path):

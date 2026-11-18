@@ -18,3 +18,4 @@ logs/*
 # commit the local media backup.
 web/static/generacion
 web/static/generacion_backup/
+output/

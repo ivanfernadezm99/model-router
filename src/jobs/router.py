@@ -12,6 +12,7 @@ from typing import Dict, Any
 import json
 
 from src.jobs import rabbit
+from src.gateway.queue import gateway_queue
 from src.jobs.queue import JobQueue, MAX_RETRIES
 from src.jobs.worker import _get_orchestrator
 from src.gateway.adopt import reconcile_active_model
@@ -364,8 +365,8 @@ async def switch_model(req: SwitchRequest) -> Dict[str, str]:
     except KeyError:
         raise HTTPException(status_code=400, detail=f"unknown model: {req.model}")
     # bloquear si ya hay un switch en curso (flag switching_to del orchestrator)
-    if orchestrator.switching_to is not None:
-        return {"model": req.model, "status": "busy", "detail": f"switch en curso a {orchestrator.switching_to}, esperá"}
+    if orchestrator.switching_to is not None or gateway_queue.is_swapping():
+        return {"model": req.model, "status": "busy", "detail": f"switch en curso, esperá"}
     # Un gateway reiniciado arranca con active_model=None mientras el modelo
     # sigue corriendo. Sin reconciliar, comparar contra None da "no soy yo" y
     # esta ruta recarga un modelo que ya está cargado: ~100s de downtime por nada.
@@ -381,7 +382,9 @@ async def switch_model(req: SwitchRequest) -> Dict[str, str]:
 
     async def _do_switch() -> None:
         try:
+            gateway_queue.set_swapping(req.model)
             ok = await orchestrator.switch_to(req.model)
+            gateway_queue.clear_swapping()
             LAST_SWITCH.update(
                 {
                     "status": "active" if ok else "failed",
@@ -390,6 +393,7 @@ async def switch_model(req: SwitchRequest) -> Dict[str, str]:
                 }
             )
         except Exception as exc:
+            gateway_queue.clear_swapping()
             LAST_SWITCH.update({"status": "failed", "detail": f"excepción: {exc}", "finished_at": datetime.now(timezone.utc).isoformat()})
 
     asyncio.create_task(_do_switch())

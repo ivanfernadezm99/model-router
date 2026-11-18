@@ -150,8 +150,19 @@ def generacion():
     MP4 que esté ahí aparece solo, sin tocar código. Si la carpeta no existe se
     crea y la página se ve vacía, nunca un 500."""
     base = _generacion_dir()
+    # Tolerar symlink roto (apunta a disco inexistente): recrear como dir real
+    if base.is_symlink() and not base.exists():
+        try:
+            base.unlink()
+        except OSError:
+            pass
     if not base.is_dir():
-        base.mkdir(parents=True, exist_ok=True)
+        try:
+            base.mkdir(parents=True, exist_ok=True)
+        except FileExistsError:
+            # path existe pero no es dir (symlink roto residual): forzar recreación
+            base.unlink(missing_ok=True)
+            base.mkdir(parents=True, exist_ok=True)
 
     names = [p.name for p in base.iterdir()
              if p.is_file() and p.suffix.lower() in (".png", ".mp4")
@@ -284,8 +295,10 @@ MODEL_DESCS = {
      "wan-14b": "Wan2.1-T2V-14B | difusión 14B | Texto → video desde cero. Solo prompt, sin archivo.",
      "wan-i2v-14b": "Wan2.1-I2V-14B-720P | difusión 14B | Foto o video → video animado (paneo/zoom cinematográfico). Lleva imagen + prompt.",
      "echomimic-v2": "EchoMimicV2 | difusión | Foto + audio → vos hablando (cara/torso sincronizado). Lleva imagen + audio + texto.",
-     "sdxl": "SDXL | difusión | Legacy (reemplazado por qwen-image para fotos).",
      "qwen-image": "🆕 NUEVO Qwen-Image 20B Q4 | FOTO FIJA publicitaria con texto (avisos, promos, carteles). Genera 1 imagen (~13 min). Distinto de video/i2v/avatar que generan VIDEO con movimiento.",
+     "qwen3-coder-30b-abliterated": "🆕 NUEVO UNCENSORED — Qwen3-Coder-30B-A3B-Instruct-abliterated (Huihui) Q4_K_M | MoE 30B (3B activos) | SIN FILTROS/INHIBICIONES. 100K ctx (max en VRAM 24GB), ~18GB VRAM, todo en GPU. Para code sin bloqueos. Va por gateway /v1.",
+     "qwen3-coder-30b-abliterated-190k-ram": "🆕 NUEVO UNCENSORED — Qwen3-Coder-30B-A3B-Instruct-abliterated (Huihui) Q4_K_M | MoE 30B (3B activos) | SIN FILTROS/INHIBICIONES. 190K ctx con KV en RAM (--no-kv-offload), ~12GB VRAM + ~14GB RAM. Para contextos ultra-largos. Va por gateway /v1.",
+     "wan-2.2-t2v": "🆕 NUEVO Wan 2.2 T2V-A14B | MoE 14B (A14B) | Video T2V hasta 1080p, 30s, audio nativo. Corre via ComfyUI (sdxl service). ~28GB. Pesos en /media/.../Modelos/Wan2.2-T2V-A14B.",
    }
 
 

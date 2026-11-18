@@ -100,11 +100,11 @@
       <div id="audioName" class="small muted" style="margin-top:4px">Sin archivo</div>
     </div>
     <div id="qualityWrap" style="display:none">
-      <label for="quality">Calidad SDXL</label>
+      <label for="quality">Calidad</label>
       <select id="quality">
-        <option value="draft">draft (rápido 512)</option>
-        <option value="balanced" selected>balanced (768)</option>
-        <option value="max">max (1024, lento)</option>
+        <option value="draft">draft (rápido)</option>
+        <option value="balanced" selected>balanced</option>
+        <option value="max">max (lento)</option>
       </select>
     </div>
     <div id="overlayWrap" style="display:none">
@@ -557,9 +557,14 @@ function getExpectedLoadTime(name) {
           switchFill.style.width = (st === 'failed' ? pct : 100) + '%';
           if (st === 'active') { switchDetail.textContent += ' ✓ cargado'; loadStatus.innerHTML = '<span class="ok">✓ ' + (d.model||'') + ' cargado OK</span>'; }
           if (st === 'failed') { switchDetail.innerHTML += ' <span class="err">✗ falló — ver Logs</span>'; loadStatus.innerHTML = '<span class="err">✗ ' + escHtml(d.detail||'falló') + '</span>'; }
+          // sincronizar dropdown con el modelo recién cargado (evita que un
+          // segundo click dispare un switch al modelo viejo todavía mostrado)
+          if (st === 'active' || st === 'already_active') {
+            activeSel.value = d.model || activeSel.value;
+          }
+          await loadModels();
+          loadHealth();
           loadBtn.disabled = false; loadBtn.textContent = 'Cargar en VRAM';
-          loadModels(); loadHealth();
-          // oculta barra después de 4s si éxito
           if (st === 'active' || st === 'already_active') setTimeout(function(){ switchProgress.style.display='none'; }, 4000);
         }
       } catch(e) {
@@ -628,7 +633,7 @@ function qualityScore(name, ctx) {
         var fallback = d.default_model || saved || null;
         // sort: 30B Q4 primero (100/150/190), luego Q5, luego 14B
 MODELS_CACHE.sort(function(a,b){
-            var order = ['qwen3-27b-flagship','qwen3-27b-xl','vision-7b','coder-30b-a3b','coder-30b-128k','coder-30b-150k','coder-30b-190k','coder-30b-q5-100k','coder-14b-100k','coder-14b-150k','coder-14b-190k','coder-14b-250k-ram','coder-q5-65k'];
+            var order = ['qwen3-27b-flagship','qwen3-coder-30b-abliterated','qwen3-coder-30b-abliterated-190k-ram','coder-30b-a3b','coder-30b-128k','coder-30b-150k','coder-30b-190k','coder-14b-100k','coder-14b-150k','coder-14b-190k','coder-14b-250k-ram','coder-q5-65k','wan-2.2-t2v','wan-14b','wan-i2v-14b','sdxl','qwen-image','echomimic-v2','nimble-9b-decision'];
            var ia = order.indexOf(a.name); var ib = order.indexOf(b.name);
            if (ia === -1) ia = 99; if (ib === -1) ib = 99;
            return ia - ib;
@@ -639,7 +644,7 @@ MODELS_CACHE.sort(function(a,b){
           var q = qualityTag(m.name, m.ctx);
           var score = qualityScore(m.name, m.ctx);
           var stars = '★'.repeat(Math.round(score)) + '☆'.repeat(5 - Math.round(score));
-          var isNew = (m.name === 'qwen3-27b-flagship' || m.name === 'qwen3-27b-xl' || m.name === 'coder-30b-128k');
+          var isNew = (m.name === 'qwen3-27b-flagship' || m.name === 'qwen3-coder-30b-abliterated' || m.name === 'qwen3-coder-30b-abliterated-190k-ram' || m.name === 'wan-2.2-t2v');
           o.textContent = (m.active ? '● ' : '○ ') + (isNew ? '🆕 NUEVO — ' : '') + m.name + ' — ' + fmtCtxShort(m.ctx) + ' ctx — ' + fmtGB(m.vram_mb || 0) + 'GB — ' + q + ' ' + stars + (m.active ? ' [ACTIVO]' : '') + (m.name === d.default_model ? ' ★ default' : '');
           if (m.active) o.selected = true;
           else if (!hasActive && fallback && m.name === fallback) o.selected = true;

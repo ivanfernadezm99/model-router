@@ -94,3 +94,8 @@ class GatewayQueue:
 
     def is_expired(self, item: dict) -> bool:
         return (time.monotonic() - item.get("created_at", 0)) >= self.timeout_s
+
+
+# Shared singleton instance — used by gateway/app.py and jobs/router.py
+# so that manual /jobs/switch and auto-switch both see the same swap state.
+gateway_queue = GatewayQueue()

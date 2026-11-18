@@ -27,7 +27,7 @@ logger = logging.getLogger(__name__)
 _ACTIVE_STATUSES = ("queued", "running", "retrying")
 
 # disco con más espacio libre (375G) para outputs generados
-OUTPUT_DIR = "/media/servidor/d0a196c3-2d36-4431-b15d-8ea078ad8222/model-router-output"
+OUTPUT_DIR = "/home/servidor/model-router-output"
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 
 

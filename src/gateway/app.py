@@ -20,7 +20,7 @@ from src.gateway.adopt import (
 from src.gateway.detector import detect_task, task_to_model
 from src.gateway.metrics import health_payload, metrics_text
 from src.gateway.proxy import proxy_request
-from src.gateway.queue import GatewayQueue
+from src.gateway.queue import gateway_queue
 from src.orchestrator.idle import IdleReaper
 from src.orchestrator.lifecycle import Orchestrator
 from src.orchestrator.loop_middleware import LoopGuardMiddleware
@@ -51,7 +51,7 @@ except Exception as exc:
 
 orchestrator = Orchestrator(registry=registry)
 logger.info(f"gateway: orchestrator created id={id(orchestrator)} module={__name__} file={__file__}")
-queue = GatewayQueue()
+queue = gateway_queue
 reaper = IdleReaper(orchestrator)
 
 

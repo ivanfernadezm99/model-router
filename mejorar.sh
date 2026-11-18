@@ -1,6 +1,6 @@
 #!/bin/bash
 # ./mejorar.sh foto.png "mejora"
-# SDXL img2img (:8188)
+# Flux/Qwen-Image img2img (:8188)
 set -e
 
 if [ -z "$1" ] || [ -z "$2" ]; then
