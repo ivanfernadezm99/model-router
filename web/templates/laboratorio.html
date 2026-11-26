@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Laboratorio — Model Router</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <style>
+    :root {
+      --bg:#0a0a0f; --surface:#12121a; --panel:#151520; --line:#2a2a3a;
+      --fg:#e0e0e0; --muted:#888; --accent:#00d4aa; --accent-dim:#0d2a25;
+      --err:#ff5f57; --ok:#00e676; --warn:#ffbf00;
+    }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body {
+      background:var(--bg); color:var(--fg); min-height:100vh; padding:24px 20px 40px;
+      max-width:1280px; margin:0 auto; line-height:1.5;
+      font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+      font-variant-numeric:tabular-nums;
+    }
+    a { color:var(--accent); text-underline-offset:3px; }
+    a:hover { color:#00f5c4; }
+    :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+    ::selection { background:var(--accent-dim); color:var(--fg); }
+
+    h1 { font-size:1.75rem; font-weight:650; letter-spacing:-0.02em; }
+    h2 { font-size:1rem; font-weight:650; margin-bottom:12px; }
+    .sub { color:var(--muted); font-size:.85rem; margin:4px 0 22px; }
+    .nav { color:var(--muted); font-size:.85rem; margin-bottom:14px; }
+    .nav a { display:inline-block; padding:12px 4px; }
+    .nav span { padding:0 2px; }
+
+    .workbench { display:grid; grid-template-columns:minmax(320px,420px) minmax(0,1fr); gap:18px; align-items:start; }
+    .panel { background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:18px; }
+    .panel + .panel { margin-top:18px; }
+    .field { margin-bottom:14px; }
+    .field label { display:block; font-size:.8rem; color:var(--muted); margin-bottom:5px; }
+    .row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    textarea, select, input[type="number"] {
+      width:100%; background:#0d0d1a; border:1px solid #3a3a4a; border-radius:5px;
+      color:var(--fg); padding:9px 10px; font:inherit; font-size:.9rem;
+    }
+    select, input[type="number"] { min-height:44px; }
+    textarea { min-height:120px; resize:vertical; }
+    textarea::placeholder { color:var(--muted); }
+    select:hover, textarea:hover, input:hover { border-color:#55556a; }
+    .check { display:flex; gap:9px; align-items:flex-start; font-size:.85rem; margin:6px 0 14px; }
+    .check { padding:6px 0; }
+    .check input { margin-top:2px; width:20px; height:20px; accent-color:var(--accent); }
+    .check small { display:block; color:var(--warn); font-size:.75rem; }
+
+    .actions { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:4px; }
+    button {
+      font:inherit; font-size:.85rem; font-weight:600; border-radius:5px;
+      min-height:44px; padding:9px 14px; cursor:pointer; border:1px solid var(--line);
+      background:#1a1a2a; color:var(--fg); transition:border-color 180ms ease, background 180ms ease;
+    }
+    button:hover:not(:disabled) { border-color:#55556a; }
+    button:disabled { opacity:.45; cursor:not-allowed; }
+    button.primary { background:var(--accent); color:#001711; border-color:var(--accent); }
+    button.primary:hover:not(:disabled) { background:#00f5c4; }
+
+    .plan { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:12px 14px; min-height:112px; }
+    .plan ol { padding-left:20px; font-size:.88rem; }
+    .plan li + li { margin-top:5px; }
+    .empty { color:var(--muted); font-size:.88rem; }
+    .status { margin:12px 0 8px; min-height:20px; font-size:.8rem; color:var(--muted); }
+    .status.error { color:var(--err); }
+    .status.ok { color:var(--ok); }
+    .chip {
+      display:inline-block; padding:2px 8px; border-radius:10px; font-size:.7rem; font-weight:700;
+      border:1px solid var(--line); color:var(--muted); transition:color 180ms ease, border-color 180ms ease;
+    }
+    .chip.queued { color:var(--warn); border-color:#5a4315; }
+    .chip.running { color:var(--accent); border-color:var(--accent-dim); }
+    .chip.completed, .chip.published { color:var(--ok); border-color:#164a30; }
+    .chip.failed { color:var(--err); border-color:#5a2424; }
+
+    table { width:100%; border-collapse:collapse; font-size:.82rem; }
+    th { text-align:left; color:var(--muted); font-weight:600; font-size:.72rem; padding:6px 8px; border-bottom:1px solid var(--line); }
+    td { padding:8px; border-bottom:1px solid #22222e; vertical-align:top; }
+    td.brief { max-width:280px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+    @media (max-width:860px) {
+      .workbench { grid-template-columns:1fr; }
+      .row { grid-template-columns:1fr 1fr; }
+      body { padding:18px 14px 32px; }
+      h1 { font-size:1.5rem; }
+    }
+    @media (max-width:768px) {
+      .nav a { padding:13px 4px; }
+      .check input { flex:0 0 44px; width:44px; height:44px; }
+    }
+    @media (max-width:480px) {
+      .row { grid-template-columns:1fr; }
+      .actions button { flex:1 1 auto; }
+    }
+    @media (prefers-reduced-motion:reduce) { button, .chip { transition:none; } }
+  </style>
+</head>
+<body data-csrf="{{ csrf }}">
+  <p class="nav"><a href="/">inicio</a><span>·</span><a href="/generacion">galería</a></p>
+  <h1>Laboratorio</h1>
+  <p class="sub">Una prompt, un plan revisable, un job en la cola local. Nada se ejecuta hasta que lo enviás.</p>
+
+  <div class="workbench">
+    <section class="panel" aria-labelledby="form-title">
+      <h2 id="form-title">Nueva pieza</h2>
+      <form id="lab-form" novalidate>
+        <div class="field">
+          <label for="brief">Brief</label>
+          <textarea id="brief" name="brief" maxlength="600" placeholder="Video de 15 segundos para Reels: producto tech, estética limpia, voz en español" required></textarea>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label for="engine">Motor</label>
+            <select id="engine" name="engine">
+              <option value="local_video">GPU local (video)</option>
+              <option value="pillow" disabled>Pillow / FFmpeg — próximamente</option>
+              <option value="hyperframes" disabled>HyperFrames — próximamente</option>
+              <option value="raea" disabled>RAEA 3D — próximamente</option>
+              <option value="suno" disabled>Suno — bajo aprobación</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="aspect">Formato</label>
+            <select id="aspect" name="aspect">
+              <option value="9:16">9:16 · Reels</option>
+              <option value="1:1">1:1 · Post</option>
+              <option value="16:9">16:9 · Video</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="duration">Duración (s)</label>
+            <input id="duration" name="duration" type="number" min="5" max="60" value="15">
+          </div>
+          <div class="field">
+            <label for="voice">Voz</label>
+            <select id="voice" name="voice">
+              <option value="es-AR">Español rioplatense</option>
+              <option value="kokoro">Kokoro local</option>
+              <option value="none">Sin voz</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="music">Música</label>
+          <select id="music" name="music">
+            <option value="procedural">Procedural local</option>
+            <option value="local">MusicGen local</option>
+            <option value="none">Sin música</option>
+            <option value="suno">Suno (de pago)</option>
+          </select>
+        </div>
+        <label class="check">
+          <input id="approve_paid" type="checkbox">
+          <span>Autorizo la llamada de pago de esta pieza
+            <small>Solo Suno. Se te muestra el plan antes de cobrar nada.</small>
+          </span>
+        </label>
+        <div class="actions">
+          <button type="submit" class="primary" id="plan-btn">Ver plan</button>
+          <button type="button" id="send-btn" disabled>Enviar job</button>
+        </div>
+      </form>
+    </section>
+
+    <div>
+      <section class="panel" aria-labelledby="plan-title">
+        <h2 id="plan-title">Plan</h2>
+        <div class="plan" id="plan"><p class="empty">Escribí un brief y presioná «Ver plan». Acá aparece lo que se va a ejecutar, sin ejecutarlo.</p></div>
+        <p class="status" id="status" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="panel" aria-labelledby="jobs-title">
+        <h2 id="jobs-title">Jobs recientes</h2>
+        <table>
+          <thead><tr><th>ID</th><th>Pieza</th><th>Estado</th></tr></thead>
+          <tbody id="jobs"><tr><td colspan="3" class="empty">Todavía no hay jobs en esta sesión.</td></tr></tbody>
+        </table>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const csrf = document.body.dataset.csrf || "";
+      const form = document.getElementById("lab-form");
+      const planBox = document.getElementById("plan");
+      const statusBox = document.getElementById("status");
+      const sendBtn = document.getElementById("send-btn");
+      const jobsBody = document.getElementById("jobs");
+      let ready = false;
+
+      function spec() {
+        return {
+          brief: document.getElementById("brief").value.trim(),
+          engine: document.getElementById("engine").value,
+          aspect: document.getElementById("aspect").value,
+          duration: Number(document.getElementById("duration").value),
+          voice: document.getElementById("voice").value,
+          music: document.getElementById("music").value,
+          approve_paid: document.getElementById("approve_paid").checked
+        };
+      }
+
+      function message(text, kind) {
+        statusBox.textContent = text;
+        statusBox.className = "status" + (kind ? " " + kind : "");
+      }
+
+      function renderPlan(data) {
+        const list = document.createElement("ol");
+        data.steps.forEach(function (step) {
+          const li = document.createElement("li");
+          li.textContent = step;
+          list.appendChild(li);
+        });
+        planBox.replaceChildren(list);
+        if (data.paid) message("Plan con Suno: requiere tu aprobación explícita.", "ok");
+        else message("Plan listo. Nada se ejecutó todavía.", "ok");
+        ready = true;
+        sendBtn.disabled = false;
+      }
+
+      function renderJobs(items) {
+        if (!items.length) return;
+        jobsBody.replaceChildren();
+        items.slice().reverse().forEach(function (job) {
+          const tr = document.createElement("tr");
+          const id = document.createElement("td"); id.textContent = job.id;
+          const brief = document.createElement("td"); brief.className = "brief"; brief.textContent = job.brief;
+          const state = document.createElement("td");
+          const chip = document.createElement("span");
+          chip.className = "chip " + job.status;
+          chip.textContent = job.status;
+          state.appendChild(chip);
+          tr.append(id, brief, state);
+          jobsBody.appendChild(tr);
+        });
+      }
+
+      async function refresh() {
+        try {
+          const r = await fetch("/api/laboratorio/jobs");
+          if (r.ok) renderJobs(await r.json());
+        } catch (_) { /* la cola es información secundaria */ }
+      }
+
+      form.addEventListener("submit", async function (ev) {
+        ev.preventDefault();
+        ready = false;
+        sendBtn.disabled = true;
+        message("Validando…");
+        try {
+          const r = await fetch("/api/laboratorio/plan", {
+            method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(spec())
+          });
+          const data = await r.json();
+          if (!r.ok) { message(data.error || "No se pudo armar el plan", "error"); return; }
+          renderPlan(data);
+        } catch (err) { message("No se pudo conectar con el servidor", "error"); }
+      });
+
+      document.getElementById("approve_paid").addEventListener("change", function () {
+        if (!document.getElementById("approve_paid").checked) { ready = false; sendBtn.disabled = true; }
+      });
+      document.getElementById("music").addEventListener("change", function () {
+        ready = false; sendBtn.disabled = true;
+        message("El plan cambió. Volvé a presionar «Ver plan».");
+      });
+
+      sendBtn.addEventListener("click", async function () {
+        if (!ready) return;
+        sendBtn.disabled = true;
+        message("Enviando job…");
+        try {
+          const r = await fetch("/api/laboratorio/jobs", {
+            method:"POST",
+            headers:{"Content-Type":"application/json", "X-CSRF-Token":csrf},
+            body:JSON.stringify(spec())
+          });
+          const data = await r.json();
+          if (!r.ok) { message(data.error || "No se pudo enviar el job", "error"); return; }
+          message("Job " + data.job_id + " en cola.", "ok");
+          await refresh();
+        } catch (err) { message("No se pudo conectar con el servidor", "error"); }
+        sendBtn.disabled = false;
+      });
+
+      refresh();
+      setInterval(refresh, 10000);
+    })();
+  </script>
+</body>
+</html>

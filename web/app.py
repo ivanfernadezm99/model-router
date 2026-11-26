@@ -10,6 +10,15 @@ from flask import Flask, jsonify, render_template, request
 log = logging.getLogger("model-router-web")
 
 app = Flask(__name__)
+
+# Laboratorio: blueprint aislado del gateway y de la galería existente.
+if os.environ.get("LABORATORIO_ENABLED", "1") != "0":
+    try:
+        from web.laboratorio import bp as laboratorio_bp  # noqa: E402
+    except ModuleNotFoundError:
+        from laboratorio import bp as laboratorio_bp  # noqa: E402
+    app.register_blueprint(laboratorio_bp)
+
 ROUTER_BASE = os.environ.get("ROUTER_BASE", "http://127.0.0.1:8000")
 # endpoint del router por modelo del combo
 MODEL_ENDPOINTS = {

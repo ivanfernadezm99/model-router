@@ -1,0 +1,31 @@
+# Creative Bridge — Laboratorio (single-user local UI)
+
+Branch: `feature/creative-bridge-laboratorio` · Delivery: `ask-on-risk` · Runner: `pytest -q tests/`
+
+## Specs
+
+- **S1** — "bueno ahora el tema es compaginar todo esto en un front que sea lindo, tenemos skill de diseño si hay que arreglar mode-router, que sea funcional y que tenga todo lo necesario para trabajar independiente, con seguridad o sea que no me rompa nada del sistema, porque uno de los objetivos a largo plazo es poner usuarios y poder vender este producto."
+- **S2** — "monousuario esta bien por ahora y si actualiza impecable, y despues tengo otras skill de diseño que son muy buenas pero vamos a probar con esto primero".
+- **S3** — "no quiero nada de pago, de última creamos canciones por IA local o como salga, le encontramos la vuelta" (policy update: Suno is a last-chance fallback only, paid calls require explicit per-call approval).
+- **S4** — "un solo dashboard" / "No crear dashboards separados en puertos distintos" — the Laboratorio lives inside the existing Flask app on port 5000; no new port, no new standalone UI.
+- **S5** — "El JSON debe caer en un schema tipado (Pydantic), con enums cerrados y valores sanitizados, y el dispatcher tiene que correr con allowlist y --dry-run primero. Nunca shell=True con texto que vino del modelo." (security boundary derived from the earlier accepted analysis; LLM output is never a command string).
+- **S6** — Gallery contract (verified): `web/static/generacion/` is the source of truth, a pure filesystem scan in `web/app.py`; publish with temp + atomic rename; do not promise sidecar metadata JSON without changing `_asset_note`.
+- **S7** — Audio chain: local MusicGen / procedural / CC0 first, HyperFrames or edge-tts voice, Suno only as explicit last resort behind human approval. No automatic spend.
+- **S8** — Impeccable v4.11.1 is installed; new surface uses `init` → `new-work`; mode `Operate`; inherit the incumbent dark token world (`--bg #0a0a0f`, `--accent #00d4aa`). Finish with detector + first-viewport captures + design-probe.
+
+## Tasks
+
+- **T1** (S1, S2, S8, inline): capture product truth in `PRODUCT.md`, surface brief with direction contract, mirror to Engram. No product invention beyond confirmed brief.
+- **T2** (S3, S4, S5, S6, S7, inline): backend job contract — typed spec with closed enums, plan preview / dry-run, driver registry allowlist, safe publish, job status, tests first (RED → GREEN).
+- **T3** (S1, S4, S8, inline): `/laboratorio` page inside the existing Flask app, Operate mode, incumbent visual world, prompt + plan preview + job list + gallery link. Register blueprint without touching model gateway behavior.
+- **T4** (S1, S5, S8, inline): security and verification pass — CSRF, path validation, timeouts, no secrets in browser, feature flag, detector, first-viewport captures, design-probe, focused tests and suite.
+
+## Log
+
+- **L1** — "bueno ahora el tema es compaginar todo esto en un front que sea lindo, tenemos skill de diseño si hay que arreglar mode-router, que sea funcional y que tenga todo lo necesario para trabajar independiente, con seguridad o sea que no me rompa nada del sistema, porque uno de los objetivos a largo plazo es poner usuarios y poder vender este producto."
+- **L2** (user answer) — "monousuario esta bien por ahora y si actualiza impecable, y despues tengo otras skill de diseño que son muy buenas pero vamos a probar con esto primero".
+- Worktree was already dirty on `master` (multiple modified files including `web/app.py` and templates). Feature branch created from that state. Never stage unrelated pre-existing modifications; commits must contain only this feature's hunks.
+- T1 done: `PRODUCT.md` written with confirmed brief (single-user, no auth, one dashboard, local-first, Suno gated). Surface brief written at `.impeccable/surfaces/web-templates-laboratorio-html.md` with six-block direction contract; inherited incumbent dark Operate world, no concept roll (precise extension). Impeccable updated to v4.11.1.
+- T2 done (RED→GREEN): `tests/test_laboratorio.py` written first (9 tests); `web/laboratorio.py` implements closed enums, dry-run plan, CSRF, gateway submit with timeout and audit log. Focused: 9 passed.
+- T3 done: `web/templates/laboratorio.html` (Operate workbench, two columns, incumbent tokens), blueprint registered in `web/app.py` with `LABORATORIO_ENABLED` flag and both import paths (`web.laboratorio` under pytest, `laboratorio` under `python3 web/app.py`). Service restarted; `/laboratorio` and `/generacion` both 200.
+- T4 done: design-probe audit exit 0, 0 blockers, 0 drift, 3 borderline tap-target warnings (nav anchors 44x46 at <=768px); impeccable detect --json exit 0 with [] on shipped files. Full suite: 232 passed, 13 failed — identical failures with `LABORATORIO_ENABLED=0`, cause is pre-existing Redis 6379 down, not this change. Finish review: degraded in-thread (agent `impeccable-finish-reviewer` unavailable), disposition ship. No DESIGN.md rewrite: this is an extension of the incumbent world.
