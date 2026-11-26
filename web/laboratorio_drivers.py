@@ -18,6 +18,12 @@ RAEA_BIN = Path(
 RAEA_LIB = Path(os.environ.get("RAEA_LIB", "/home/servidor/raea/lib"))
 SONGS_API_URL = os.environ.get("SONGS_API_URL", "http://127.0.0.1:8001")
 SONGS_API_TOKEN = os.environ.get("SONGS_API_TOKEN", "")
+ACE_STEP_MODELS = os.environ.get(
+    "ACE_STEP_MODELS", "/home/servidor/Modelos/ACE-Step-1.5"
+)
+ACE_STEP_BIN = os.environ.get(
+    "ACE_STEP_BIN", "/home/servidor/Modelos/ACE-Step-1.5/acestep.cpp/build"
+)
 
 _SIZES = {"9:16": (1080, 1920), "1:1": (1080, 1080), "16:9": (1920, 1080)}
 
@@ -140,6 +146,41 @@ def render_suno(brief: str) -> dict:
     if resp.status_code not in (200, 202):
         raise RuntimeError(f"Suno respondió {resp.status_code}: {resp.text[:300]}")
     return resp.json()
+
+
+def render_ace_step(brief: str, workdir: Path, duration: int = 15) -> Path:
+    """Local music bed with ACE-Step 1.5 GGUF (MIT, commercial-ready)."""
+    workdir.mkdir(parents=True, exist_ok=True)
+    request = workdir / "request.json"
+    request.write_text(
+        __import__("json").dumps({
+            "caption": brief[:300],
+            "lyrics": "[Instrumental]",
+            "duration": int(duration),
+            "output_format": "wav16",
+            "inference_steps": 8,
+            "lm_model": "acestep-5Hz-lm-4B-Q5_K_M.gguf",
+            "synth_model": "acestep-v15-xl-turbo-Q5_K_M.gguf",
+        }),
+        encoding="utf-8",
+    )
+    env = dict(os.environ)
+    for step, binary in (("ace-lm", "ace-lm"), ("ace-synth", "ace-synth")):
+        result = subprocess.run(
+            [str(Path(ACE_STEP_BIN) / binary), "--models", str(ACE_STEP_MODELS),
+             "--request", str(request if step == "ace-lm" else workdir / "request0.json")],
+            cwd=str(workdir),
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=1800,
+        )
+        if result.returncode != 0:
+            raise RuntimeError(f"ACE-Step {step} falló: {result.stderr[:400]}")
+    for candidate in sorted(workdir.glob("request00.*")):
+        if candidate.suffix.lower() in {".wav", ".mp3"}:
+            return candidate
+    raise RuntimeError("ACE-Step no produjo un archivo de audio")
 
 
 def render_voice(text: str, workdir: Path, voice: str) -> Path | None:

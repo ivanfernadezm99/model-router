@@ -33,7 +33,7 @@ A single Studio surface over already-owned local engines: Pillow/FFmpeg for fast
 - One page inside the existing Flask app; no new port and no second dashboard.
 - Single-user local mode. No login in this release (confirmed decision).
 - Typed job spec with closed enums, plan preview before execution, driver allowlist, no `shell=True`, path validation, timeouts and an audit record.
-- Audio policy: local MusicGen / procedural / CC0 first; Suno only on explicit per-call approval; no automatic spend.
+- Audio policy: local ACE-Step 1.5 GGUF (MIT, commercial-ready) is the default music bed; local Kokoro narration and procedural/CC0 alternatives stay free; Suno only on explicit per-call approval; no automatic spend.
 - Gallery publication by temp file plus atomic rename; the gallery reads only `.png`/`.mp4` from its folder.
 - Out of scope for this stage: auth, multi-user tenancy, quotas and billing. Nothing in this release prepares or stubs those features.
 - Commercial licensing caveat: MusicGen weights are CC-BY-NC and Stable Audio Open uses a community license; commercial deliverables use procedural or CC0 music unless a commercial license is obtained.

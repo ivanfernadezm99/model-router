@@ -140,10 +140,14 @@ def _run_driver(job_id: str, spec: JobSpec) -> None:
             store.update_job(job_id, "completed", artifact=str(result.get("job_id", "suno")))
             return
         rendered = Path(result)
-        if spec.voice is not Voice.none and rendered.suffix.lower() == ".mp4":
-            narration = drivers.render_voice(spec.brief, workdir, spec.voice.value)
-            if narration is not None:
-                rendered = drivers.attach_audio(rendered, narration)
+        if rendered.suffix.lower() == ".mp4":
+            if spec.voice is not Voice.none:
+                narration = drivers.render_voice(spec.brief, workdir, spec.voice.value)
+                if narration is not None:
+                    rendered = drivers.attach_audio(rendered, narration)
+            if spec.music is Music.local:
+                bed = drivers.render_ace_step(spec.brief, workdir, spec.duration)
+                rendered = drivers.attach_audio(rendered, bed)
         artifact = store.publish_artifact(rendered, f"lab-{job_id[:8]}-{rendered.name}")
         store.update_job(job_id, "published", artifact=artifact)
     except Exception as exc:

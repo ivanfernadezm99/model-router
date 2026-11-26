@@ -126,6 +126,32 @@ def test_attach_audio_uses_ffmpeg_argv(tmp_path, monkeypatch):
     assert "-shortest" in calls["argv"]
 
 
+def test_ace_step_driver_uses_cli_argv_and_finds_audio(tmp_path, monkeypatch):
+    models = tmp_path / "models"
+    bindir = tmp_path / "build"
+    models.mkdir()
+    bindir.mkdir()
+    monkeypatch.setattr(drivers, "ACE_STEP_MODELS", str(models))
+    monkeypatch.setattr(drivers, "ACE_STEP_BIN", str(bindir))
+    calls = []
+
+    class Fake:
+        returncode = 0
+
+    def fake_run(argv, **kw):
+        calls.append(argv)
+        if "ace-synth" in str(argv[0]):
+            (tmp_path / "request00.wav").write_bytes(b"audio")
+        return Fake()
+
+    monkeypatch.setattr(drivers.subprocess, "run", fake_run)
+    out = drivers.render_ace_step("tech instrumental limpio", tmp_path, duration=15)
+    assert out.name == "request00.wav"
+    assert calls[0][0].endswith("ace-lm")
+    assert calls[1][0].endswith("ace-synth")
+    assert "--models" in calls[0]
+
+
 def test_dispatch_rejects_unknown_engine(tmp_path):
     with pytest.raises(ValueError):
         drivers.dispatch("bash", "brief", tmp_path)
