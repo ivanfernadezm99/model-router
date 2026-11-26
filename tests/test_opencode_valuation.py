@@ -4,7 +4,7 @@ Esta lógica fue restaurada el 2026-09-16 tras cache del front y bug de streamin
 - Combo debe mostrar 1-5 con estrellas y base descriptiva
 - default config es coder-30b-190k (MAX-CONTEXTO, commit 7824057)
 - coder-14b-100k queda relegado a puesto 3, sin marca OPENCODE
-- TASK_TO_MODEL code -> coder-14b-100k
+- TASK_TO_MODEL code -> qwen3-coder-30b-abliterated
 - bench_30b_vs_14b.sh debe existir y ser ejecutable
 """
 import pathlib
@@ -45,12 +45,12 @@ def test_config_default_is_30b_190k():
     assert cfg["defaults"]["model"] == "coder-30b-190k"
     # 14b debe existir
     assert "coder-14b-100k" in cfg["models"]
-    assert "coder-30b-a3b" in cfg["models"]
+    assert "qwen3-coder-30b-abliterated" in cfg["models"]
 
 
-def test_detector_maps_code_to_14b():
+def test_detector_maps_code_to_qwen3_abliterated():
     from src.gateway.detector import TASK_TO_MODEL
-    assert TASK_TO_MODEL["code"] == "coder-14b-100k"
+    assert TASK_TO_MODEL["code"] == "qwen3-coder-30b-abliterated"
     assert TASK_TO_MODEL["image"] == "sdxl"
 
 

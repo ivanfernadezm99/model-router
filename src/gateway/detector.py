@@ -8,7 +8,7 @@ logger = logging.getLogger(__name__)
 ALLOWED = {"code", "vision", "image", "video", "i2v", "avatar"}
 # task -> registry model key
 TASK_TO_MODEL = {
-    "code": "coder-14b-100k",
+    "code": "qwen3-coder-30b-abliterated",
     "vision": "vision-7b",
     "image": "sdxl",
     "video": "wan-14b",

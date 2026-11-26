@@ -58,7 +58,7 @@ def test_detector_messages_content_prefix():
 
 
 def test_task_to_model():
-    assert task_to_model("code") == "coder-14b-100k"
+    assert task_to_model("code") == "qwen3-coder-30b-abliterated"
     assert task_to_model("image") == "sdxl"
 
 
@@ -243,18 +243,18 @@ def test_auto_switch_disabled_refuses_mismatched_task_with_409(monkeypatch):
     from src.gateway import app as app_mod
     monkeypatch.setenv("AUTO_SWITCH_DISABLED", "1")
     previous = app_mod.orchestrator.active_model
-    app_mod.orchestrator.active_model = "coder-30b-190k"
+    app_mod.orchestrator.active_model = "coder-14b-190k"
     try:
         c = TestClient(app_mod.app)
         with patch("src.gateway.app.drop_stale_active", return_value=False):
-            with patch("src.gateway.app.reconcile_active_model", new_callable=AsyncMock, return_value="coder-30b-190k"):
+            with patch("src.gateway.app.reconcile_active_model", new_callable=AsyncMock, return_value="coder-14b-190k"):
                 r = c.post("/v1/chat/completions", json={"messages": [{"role": "user", "content": "un gato"}]}, headers={"X-Model-Hint": "image"})
     finally:
         app_mod.orchestrator.active_model = previous
     assert r.status_code == 409
     body = r.json()
     assert body["required_model"] == "sdxl"
-    assert body["active_model"] == "coder-30b-190k"
+    assert body["active_model"] == "coder-14b-190k"
 
 
 def test_auto_switch_disabled_still_passes_code_through(monkeypatch):
@@ -264,11 +264,18 @@ def test_auto_switch_disabled_still_passes_code_through(monkeypatch):
     from src.gateway import app as app_mod
     monkeypatch.setenv("AUTO_SWITCH_DISABLED", "1")
     previous = app_mod.orchestrator.active_model
-    app_mod.orchestrator.active_model = "coder-30b-190k"
+    app_mod.orchestrator.active_model = "coder-14b-190k"
     try:
-        with patch("src.gateway.app.proxy_request", new=AsyncMock(return_value=JSONResponse({"ok": True}, status_code=200))):
-            c = TestClient(app_mod.app)
-            r = c.post("/v1/chat/completions", json={"messages": [{"role": "user", "content": "hola"}]})
+        # Isolate from real systemd state: drop_stale_active must not clear the
+        # simulated active model just because its unit is not running on host.
+        with patch("src.gateway.app.drop_stale_active", return_value=False), patch(
+            "src.gateway.app.reconcile_active_model",
+            new_callable=AsyncMock,
+            return_value="coder-14b-190k",
+        ):
+            with patch("src.gateway.app.proxy_request", new=AsyncMock(return_value=JSONResponse({"ok": True}, status_code=200))):
+                c = TestClient(app_mod.app)
+                r = c.post("/v1/chat/completions", json={"messages": [{"role": "user", "content": "hola"}]})
     finally:
         app_mod.orchestrator.active_model = previous
     assert r.status_code == 200
