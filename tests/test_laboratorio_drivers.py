@@ -1,0 +1,86 @@
+"""Drivers del Laboratorio: salidas reales, argv sin shell y gate de pago."""
+
+import pytest
+
+import web.laboratorio_drivers as drivers
+
+
+def test_pillow_driver_creates_png(tmp_path):
+    out = drivers.render_pillow("Aviso de prueba para Reels", tmp_path, aspect="9:16")
+    assert out.suffix == ".png"
+    assert out.stat().st_size > 1000
+    from PIL import Image
+    with Image.open(out) as im:
+        assert im.size == (1080, 1920)
+
+
+def test_raea_driver_uses_argv_and_env(tmp_path, monkeypatch):
+    calls = {}
+
+    class Fake:
+        returncode = 0
+
+    def fake_run(argv, **kw):
+        calls["argv"] = argv
+        calls["env"] = kw.get("env", {})
+        out = tmp_path / "video.mp4"
+        out.write_bytes(b"video")
+        return Fake()
+
+    monkeypatch.setattr(drivers.subprocess, "run", fake_run)
+    out = drivers.render_raea("Escena 3d tech", tmp_path)
+    assert out.name == "video.mp4"
+    assert calls["argv"][0].endswith("raea")
+    assert calls["argv"][1] == "render"
+    assert "-o" in calls["argv"]
+    assert calls["env"]["LD_LIBRARY_PATH"].endswith("raea/lib")
+
+
+def test_hyperframes_driver_uses_argv(tmp_path, monkeypatch):
+    calls = {}
+
+    class Fake:
+        returncode = 0
+
+    def fake_run(argv, **kw):
+        calls["argv"] = argv
+        (tmp_path / "video.mp4").write_bytes(b"video")
+        return Fake()
+
+    monkeypatch.setattr(drivers.subprocess, "run", fake_run)
+    out = drivers.render_hyperframes("Narrativa editable", tmp_path)
+    assert out.name == "video.mp4"
+    assert calls["argv"][:2] == ["npx", "hyperframes"]
+    assert "render" in calls["argv"]
+
+
+def test_suno_driver_requires_configured_endpoint(monkeypatch):
+    monkeypatch.setattr(drivers, "SONGS_API_URL", "")
+    with pytest.raises(RuntimeError):
+        drivers.render_suno("cancion para el aviso")
+
+
+def test_suno_driver_posts_typed_payload(monkeypatch):
+    captured = {}
+    monkeypatch.setattr(drivers, "SONGS_API_URL", "http://127.0.0.1:8001")
+
+    class Fake:
+        status_code = 202
+
+        def json(self):
+            return {"job_id": "song-9"}
+
+    def fake_post(url, json=None, headers=None, timeout=None):
+        captured.update(url=url, json=json, headers=headers)
+        return Fake()
+
+    monkeypatch.setattr(drivers.requests, "post", fake_post)
+    result = drivers.render_suno("cancion para el aviso")
+    assert result == {"job_id": "song-9"}
+    assert captured["url"].endswith("/api/generate")
+    assert captured["json"]["occasion"] == "cancion para el aviso"
+
+
+def test_dispatch_rejects_unknown_engine(tmp_path):
+    with pytest.raises(ValueError):
+        drivers.dispatch("bash", "brief", tmp_path)

@@ -4,15 +4,26 @@ The model output is data, never a command. Plans are read-only descriptions;
 execution goes through an allowlisted gateway endpoint with an argv-free payload.
 """
 
+import logging
 import os
 import secrets
+import tempfile
+import threading
 import uuid
 from enum import Enum
+from pathlib import Path
 from typing import Any
 
 import requests
 from flask import Blueprint, current_app, jsonify, make_response, render_template, request
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+try:
+    from web import laboratorio_drivers as drivers
+    from web import laboratorio_store as store
+except ModuleNotFoundError:  # python3 web/app.py
+    import laboratorio_drivers as drivers
+    import laboratorio_store as store
 
 bp = Blueprint("laboratorio", __name__)
 
@@ -110,7 +121,28 @@ def _csrf_ok() -> bool:
     return bool(cookie) and bool(header) and secrets.compare_digest(cookie, header)
 
 
-_JOBS: dict[str, dict[str, Any]] = {}
+def _workdir() -> Path:
+    base = os.environ.get("LABORATORIO_WORK", "/tmp/opencode")
+    if not Path(base).is_dir():
+        base = None
+    return Path(tempfile.mkdtemp(prefix="lab-", dir=base))
+
+
+def _run_driver(job_id: str, spec: JobSpec) -> None:
+    """Execute an approved plan off the request thread, then publish atomically."""
+    try:
+        store.update_job(job_id, "running")
+        result = drivers.dispatch(
+            spec.engine.value, spec.brief, _workdir(), aspect=spec.aspect.value
+        )
+        if isinstance(result, dict):
+            store.update_job(job_id, "completed", artifact=str(result.get("job_id", "suno")))
+            return
+        artifact = store.publish_artifact(Path(result), f"lab-{job_id[:8]}-{Path(result).name}")
+        store.update_job(job_id, "published", artifact=artifact)
+    except Exception as exc:
+        logging.getLogger("model-router-web").warning("laboratorio job=%s falló: %s", job_id, exc)
+        store.update_job(job_id, "failed")
 
 
 @bp.get("/laboratorio")
@@ -154,30 +186,30 @@ def submit():
     except NeedsApproval as exc:
         return jsonify({"error": str(exc), "requires_approval": True}), 428
 
-    # Driver allowlist: only the local gateway endpoint is wired in this slice.
-    if spec.engine is not Engine.local_video:
-        return jsonify({"error": f"driver {spec.engine.value} todavía no está conectado"}), 501
+    job_id = str(uuid.uuid4())
 
-    try:
-        resp = requests.post(
-            f"{ROUTER_BASE}/jobs/video",
-            json={"prompt": spec.brief},
-            timeout=30,
-        )
-    except requests.RequestException as exc:
-        return jsonify({"error": f"gateway inaccesible: {exc}"}), 502
-    if resp.status_code not in (200, 202):
-        return jsonify({"error": resp.text[:400]}), resp.status_code
+    # Local video is the existing gateway path; every other engine is a
+    # allowlisted driver that runs off the request thread.
+    if spec.engine is Engine.local_video:
+        try:
+            resp = requests.post(
+                f"{ROUTER_BASE}/jobs/video",
+                json={"prompt": spec.brief},
+                timeout=30,
+            )
+        except requests.RequestException as exc:
+            return jsonify({"error": f"gateway inaccesible: {exc}"}), 502
+        if resp.status_code not in (200, 202):
+            return jsonify({"error": resp.text[:400]}), resp.status_code
+        job_id = str(resp.json().get("id") or job_id)
+        store.create_job(job_id, spec.engine.value, spec.brief, plan_data["steps"])
+        store.update_job(job_id, "queued")
+    else:
+        store.create_job(job_id, spec.engine.value, spec.brief, plan_data["steps"])
+        threading.Thread(
+            target=_run_driver, args=(job_id, spec), daemon=True, name=f"lab-{job_id[:8]}"
+        ).start()
 
-    data = resp.json()
-    job_id = str(data.get("id") or uuid.uuid4())
-    _JOBS[job_id] = {
-        "id": job_id,
-        "status": "queued",
-        "engine": spec.engine.value,
-        "brief": spec.brief,
-        "plan": plan_data["steps"],
-    }
     current_app.logger.info(
         "laboratorio job=%s engine=%s paid=%s", job_id, spec.engine.value, plan_data["paid"]
     )
@@ -186,4 +218,4 @@ def submit():
 
 @bp.get("/api/laboratorio/jobs")
 def jobs():
-    return jsonify(list(_JOBS.values()))
+    return jsonify(store.list_jobs())

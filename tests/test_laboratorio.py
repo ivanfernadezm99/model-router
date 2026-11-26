@@ -7,7 +7,9 @@ from web.laboratorio import NeedsApproval, bp, build_plan, parse_spec
 
 
 @pytest.fixture
-def client():
+def client(tmp_path, monkeypatch):
+    import web.laboratorio_store as store
+    monkeypatch.setattr(store, "DB_PATH", tmp_path / "jobs.sqlite")
     app = Flask(__name__)
     app.register_blueprint(bp)
     app.config.update(TESTING=True)
@@ -93,6 +95,21 @@ def test_submit_accepts_valid_job_with_csrf(client, monkeypatch):
     assert r.get_json()["job_id"] == "job-123"
     assert captured["url"].endswith("/jobs/video")
     assert captured["json"] == {"prompt": "aviso de prueba"}
+
+
+def test_submit_pillow_creates_persistent_job(client, tmp_path, monkeypatch):
+    import web.laboratorio_store as store
+    monkeypatch.setattr(store, "GALLERY_DIR", tmp_path / "galeria")
+    token = _csrf(client)
+    r = client.post(
+        "/api/laboratorio/jobs",
+        json={"brief": "aviso rapido de prueba", "engine": "pillow"},
+        headers={"X-CSRF-Token": token},
+    )
+    assert r.status_code == 202
+    jobs = store.list_jobs()
+    assert jobs[0]["engine"] == "pillow"
+    assert jobs[0]["status"] in {"queued", "running", "published", "failed"}
 
 
 def test_submit_blocks_paid_call_without_approval(client):
