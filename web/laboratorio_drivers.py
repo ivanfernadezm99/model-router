@@ -24,6 +24,8 @@ ACE_STEP_MODELS = os.environ.get(
 ACE_STEP_BIN = os.environ.get(
     "ACE_STEP_BIN", "/home/servidor/Modelos/ACE-Step-1.5/acestep.cpp/build"
 )
+# CPU by default: the gateway's llama-server owns most of the 3090 VRAM.
+ACE_STEP_DEVICE = os.environ.get("ACE_STEP_DEVICE", "CPU")
 
 _SIZES = {"9:16": (1080, 1920), "1:1": (1080, 1080), "16:9": (1920, 1080)}
 
@@ -168,6 +170,7 @@ def render_ace_step(brief: str, workdir: Path, duration: int = 15) -> Path:
     for step, binary in (("ace-lm", "ace-lm"), ("ace-synth", "ace-synth")):
         result = subprocess.run(
             [str(Path(ACE_STEP_BIN) / binary), "--models", str(ACE_STEP_MODELS),
+             "--device", ACE_STEP_DEVICE,
              "--request", str(request if step == "ace-lm" else workdir / "request0.json")],
             cwd=str(workdir),
             env=env,
