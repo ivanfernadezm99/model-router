@@ -13,6 +13,7 @@ Branch: `feature/creative-bridge-laboratorio` · Delivery: `ask-on-risk` · Runn
 - **S7** — Audio chain: local MusicGen / procedural / CC0 first, HyperFrames or edge-tts voice, Suno only as explicit last resort behind human approval. No automatic spend.
 - **S8** — Impeccable v4.11.1 is installed; new surface uses `init` → `new-work`; mode `Operate`; inherit the incumbent dark token world (`--bg #0a0a0f`, `--accent #00d4aa`). Finish with detector + first-viewport captures + design-probe.
 - **S9** — "auth y facturación no va en esta etapa asi que actualiza los md, y avancemos, decime que me falta para terminar esto y poder probarlo, tenes los modelos locales de música descargados?" — auth, tenancy, quotas and billing are out of scope for this stage; no code, docs must say so explicitly.
+- **S10** — "avanza, baja un modelo interesante de música porque quiero que suene bien, sería ideal algo que reemplazara a suno, nose si hay, tengo un sistema instalado para bajar cosas, busca en engram, fijate los fallos que hay y arreglalos" — download a good local music model using Mister Download Manager (Engram #5335) and fix the failing tests.
 
 ## Tasks
 
@@ -20,6 +21,8 @@ Branch: `feature/creative-bridge-laboratorio` · Delivery: `ask-on-risk` · Runn
 - **T2** (S3, S4, S5, S6, S7, inline): backend job contract — typed spec with closed enums, plan preview / dry-run, driver registry allowlist, safe publish, job status, tests first (RED → GREEN).
 - **T3** (S1, S4, S8, inline): `/laboratorio` page inside the existing Flask app, Operate mode, incumbent visual world, prompt + plan preview + job list + gallery link. Register blueprint without touching model gateway behavior.
 - **T4** (S1, S5, S8, inline): security and verification pass — CSRF, path validation, timeouts, no secrets in browser, feature flag, detector, first-viewport captures, design-probe, focused tests and suite.
+- **T8** (S10, inline): download ACE-Step 1.5 GGUF set with Mister Download Manager and stand up its local server/driver as the free, commercial-licensed replacement for Suno.
+- **T9** (S10, inline): restore `model-router-redis` on 127.0.0.1:6379 so the pre-existing failing tests pass; verify the full suite.
 
 ## Log
 
