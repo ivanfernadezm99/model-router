@@ -48,7 +48,8 @@ curl -s http://127.0.0.1:8000/metrics
 - **Enviar job** valida un esquema tipado, exige token CSRF y manda el trabajo a un driver allowlist. Nunca se interpreta texto del modelo como comando de shell.
 - Los motores `pillow`, `hyperframes`, `raea` y `suno` corren en hilos separados; `local_video` usa el gateway ya existente. Suno es de pago y requiere la aprobación explícita del checkbox en cada llamada.
 - La voz local usa el modelo Kokoro ONNX instalado en `~/.cache/hyperframes/tts/models/`; `es-AR` usa `edge_tts`. El audio se mezcla con ffmpeg sobre los clips MP4.
-- La música local usa **ACE-Step 1.5 GGUF** (MIT, uso comercial permitido) descargado en `/home/servidor/Modelos/ACE-Step-1.5/` con Mister Download Manager. El motor C++ `acestep.cpp` está compilado en `acestep.cpp/build/`. Elegí `ACE-Step 1.5 local (gratis)` en el selector de música; Suno sigue siendo la última opción, de pago y con aprobación.
+- La música local usa **ACE-Step 1.5 GGUF** (MIT, uso comercial permitido) descargado en `/home/servidor/Modelos/ACE-Step-1.5/` con Mister Download Manager: DiT `xl-turbo-Q5_K_M`, LM `4B-Q5_K_M`, embedding `Q8_0` y VAE `BF16`. El motor C++ `acestep.cpp` está compilado en `acestep.cpp/build/`. Elegí `ACE-Step 1.5 local (gratis)` en el selector de música; Suno sigue siendo la última opción, de pago y con aprobación.
+- ACE-Step corre en CPU por default (`ACE_STEP_DEVICE=CPU`) porque el gateway tiene `llama-server` ocupando ~20 GB de VRAM. Si querés GPU, detené ese servicio primero y seteá `ACE_STEP_DEVICE=CUDA0`.
 - Los estados de los jobs se guardan en `~/.local/share/model-router/laboratorio/jobs.sqlite` y los artefactos se publican con rename atómico en `web/static/generacion/`.
 - Para desactivar el blueprint: `LABORATORIO_ENABLED=0` antes de iniciar `model-router-web.service`.
 
