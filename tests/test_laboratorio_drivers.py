@@ -81,6 +81,51 @@ def test_suno_driver_posts_typed_payload(monkeypatch):
     assert captured["json"]["occasion"] == "cancion para el aviso"
 
 
+def test_voice_none_returns_none(tmp_path):
+    assert drivers.render_voice("texto", tmp_path, "none") is None
+
+
+def test_voice_kokoro_uses_local_model_cli(tmp_path, monkeypatch):
+    calls = {}
+
+    class Fake:
+        returncode = 0
+
+    def fake_run(argv, **kw):
+        calls["argv"] = argv
+        (tmp_path / "voice.wav").write_bytes(b"wav")
+        return Fake()
+
+    monkeypatch.setattr(drivers.subprocess, "run", fake_run)
+    out = drivers.render_voice("Hola, esto es una prueba", tmp_path, "kokoro")
+    assert out.name == "voice.wav"
+    assert calls["argv"][:2] == ["npx", "hyperframes"]
+    assert "tts" in calls["argv"]
+    assert calls["argv"][calls["argv"].index("--lang") + 1] == "es"
+
+
+def test_attach_audio_uses_ffmpeg_argv(tmp_path, monkeypatch):
+    video = tmp_path / "video.mp4"
+    audio = tmp_path / "voice.wav"
+    video.write_bytes(b"v")
+    audio.write_bytes(b"a")
+    calls = {}
+
+    class Fake:
+        returncode = 0
+
+    def fake_run(argv, **kw):
+        calls["argv"] = argv
+        (tmp_path / "video-voice.mp4").write_bytes(b"muxed")
+        return Fake()
+
+    monkeypatch.setattr(drivers.subprocess, "run", fake_run)
+    out = drivers.attach_audio(video, audio)
+    assert out.name == "video-voice.mp4"
+    assert calls["argv"][0].endswith("ffmpeg")
+    assert "-shortest" in calls["argv"]
+
+
 def test_dispatch_rejects_unknown_engine(tmp_path):
     with pytest.raises(ValueError):
         drivers.dispatch("bash", "brief", tmp_path)

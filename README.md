@@ -40,6 +40,25 @@ curl -s http://127.0.0.1:8000/health | jq
 curl -s http://127.0.0.1:8000/metrics
 ```
 
+## Laboratorio (UI :5000)
+
+`http://localhost:5000/laboratorio` es una superficie única y monousuario para generar piezas visuales. No crea otro puerto ni otro dashboard. Auth, tenancy, cuotas y facturación quedan **fuera de esta etapa**.
+
+- Escribí un brief, elegí motor (`local_video`, `pillow`, `hyperframes`, `raea` o `suno`) y presioná **Ver plan**: el plan es solo lectura, no ejecuta nada.
+- **Enviar job** valida un esquema tipado, exige token CSRF y manda el trabajo a un driver allowlist. Nunca se interpreta texto del modelo como comando de shell.
+- Los motores `pillow`, `hyperframes`, `raea` y `suno` corren en hilos separados; `local_video` usa el gateway ya existente. Suno es de pago y requiere la aprobación explícita del checkbox en cada llamada.
+- La voz local usa el modelo Kokoro ONNX instalado en `~/.cache/hyperframes/tts/models/`; `es-AR` usa `edge_tts`. El audio se mezcla con ffmpeg sobre los clips MP4.
+- Los estados de los jobs se guardan en `~/.local/share/model-router/laboratorio/jobs.sqlite` y los artefactos se publican con rename atómico en `web/static/generacion/`.
+- Para desactivar el blueprint: `LABORATORIO_ENABLED=0` antes de iniciar `model-router-web.service`.
+
+Prueba rápida:
+
+```bash
+python3 -m pytest -q tests/test_laboratorio.py tests/test_laboratorio_store.py tests/test_laboratorio_drivers.py
+systemctl --user restart model-router-web.service
+curl -fsS http://127.0.0.1:5000/laboratorio >/dev/null && echo ok
+```
+
 ## Curl ejemplos
 
 ```bash

@@ -10,7 +10,7 @@ web
 
 Primary user: the local operator working on this machine, authoring marketing and product visual content (Enlaces Chaco and related projects) from a single browser UI. They know the underlying tools and want one place to drive them without jumping between terminals and repositories.
 
-Future paying users are an explicit long-term goal, not part of this release. The product is deliberately single-user for now; identity, tenancy, quotas and billing are seams to add later, not built here.
+Auth and billing are explicitly out of scope for this stage. The product is a single-user local tool. A commercial product with users is a long-term goal, but this release builds none of the identity, tenancy, quota or billing machinery and leaves no stubs for it.
 
 ## Product Purpose
 
@@ -35,7 +35,7 @@ A single Studio surface over already-owned local engines: Pillow/FFmpeg for fast
 - Typed job spec with closed enums, plan preview before execution, driver allowlist, no `shell=True`, path validation, timeouts and an audit record.
 - Audio policy: local MusicGen / procedural / CC0 first; Suno only on explicit per-call approval; no automatic spend.
 - Gallery publication by temp file plus atomic rename; the gallery reads only `.png`/`.mp4` from its folder.
-- Explicit open decision (not built now): multi-user auth, tenancy, quotas and billing for the future commercial product.
+- Out of scope for this stage: auth, multi-user tenancy, quotas and billing. Nothing in this release prepares or stubs those features.
 - Commercial licensing caveat: MusicGen weights are CC-BY-NC and Stable Audio Open uses a community license; commercial deliverables use procedural or CC0 music unless a commercial license is obtained.
 
 ## Brand Commitments
@@ -55,4 +55,4 @@ Name: Model Router, surface named "Laboratorio". Incumbent visual world: near-bl
 2. The UI is a control surface, never an arbitrary command runner.
 3. One dashboard: new capability joins the existing app instead of creating a new port.
 4. Preview before spend: show the plan, and ask before any paid call.
-5. Build for sale without selling early: leave clean seams for identity, audit and quotas.
+5. No auth or billing this stage: keep it a safe, single-user local tool; decide the commercial model later.

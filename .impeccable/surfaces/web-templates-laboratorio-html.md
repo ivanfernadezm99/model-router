@@ -7,7 +7,7 @@ related_targets: []
 
 # /laboratorio — surface brief
 
-Scope: new page inside the existing Flask UI on port 5000. Visitor mode: Operate. Audience: the local operator; single-user, no auth in this release. Task: turn a brief into a typed job spec, preview the plan, follow progress, and open the published artifact in the existing gallery. Proof/content: real assets and real output files from `web/static/generacion/`. Constraints: no new port, no shell execution, no automatic paid call, no changes to the gateway or incumbent gallery.
+Scope: new page inside the existing Flask UI on port 5000. Visitor mode: Operate. Audience: the local operator; single-user. Auth y facturación quedan explícitamente fuera de esta etapa. Task: turn a brief into a typed job spec, preview the plan, follow progress, and open the published artifact in the existing gallery. Proof/content: real assets and real output files from `web/static/generacion/`. Constraints: no new port, no shell execution, no automatic paid call, no changes to the gateway or incumbent gallery.
 
 Chosen direction: extend the incumbent dark Operate console; no separate visual world.
 

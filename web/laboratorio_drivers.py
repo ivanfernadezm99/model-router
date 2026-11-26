@@ -7,6 +7,7 @@ Suno driver is the only paid path and is gated by the caller's explicit approval
 import os
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 import requests
@@ -139,6 +140,54 @@ def render_suno(brief: str) -> dict:
     if resp.status_code not in (200, 202):
         raise RuntimeError(f"Suno respondió {resp.status_code}: {resp.text[:300]}")
     return resp.json()
+
+
+def render_voice(text: str, workdir: Path, voice: str) -> Path | None:
+    """Generate narration locally. Kokoro ONNX is already on this machine."""
+    if voice == "none":
+        return None
+    workdir.mkdir(parents=True, exist_ok=True)
+    text_file = workdir / "voice.txt"
+    text_file.write_text(text[:600], encoding="utf-8")
+
+    if voice == "kokoro":
+        out = workdir / "voice.wav"
+        argv = [
+            "npx", "hyperframes", "tts", "--text-file", str(text_file),
+            "--voice", "ef_dora", "--lang", "es", "-o", str(out),
+        ]
+    elif voice == "es-AR":
+        out = workdir / "voice.mp3"
+        script = (
+            "import asyncio, edge_tts; "
+            f"asyncio.run(edge_tts.Communicate({text[:300]!r}, "
+            "'es-AR-TomasNeural').save(r'" + str(out) + "'))"
+        )
+        argv = [sys.executable, "-c", script]
+    else:
+        raise ValueError(f"voz desconocida: {voice}")
+
+    result = subprocess.run(argv, cwd=str(workdir), capture_output=True, text=True, timeout=600)
+    if result.returncode != 0:
+        raise RuntimeError(f"TTS falló: {result.stderr[:400]}")
+    return out
+
+
+def attach_audio(video: Path, audio: Path) -> Path:
+    """Mux a locally generated narration into a rendered clip."""
+    out = video.parent / f"{video.stem}-voice.mp4"
+    result = subprocess.run(
+        [
+            "ffmpeg", "-y", "-i", str(video), "-i", str(audio),
+            "-c:v", "copy", "-c:a", "aac", "-shortest", str(out),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=600,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(f"ffmpeg mux falló: {result.stderr[:400]}")
+    return out
 
 
 def dispatch(engine: str, brief: str, workdir: Path, **kwargs):

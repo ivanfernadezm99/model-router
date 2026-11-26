@@ -132,13 +132,19 @@ def _run_driver(job_id: str, spec: JobSpec) -> None:
     """Execute an approved plan off the request thread, then publish atomically."""
     try:
         store.update_job(job_id, "running")
+        workdir = _workdir()
         result = drivers.dispatch(
-            spec.engine.value, spec.brief, _workdir(), aspect=spec.aspect.value
+            spec.engine.value, spec.brief, workdir, aspect=spec.aspect.value
         )
         if isinstance(result, dict):
             store.update_job(job_id, "completed", artifact=str(result.get("job_id", "suno")))
             return
-        artifact = store.publish_artifact(Path(result), f"lab-{job_id[:8]}-{Path(result).name}")
+        rendered = Path(result)
+        if spec.voice is not Voice.none and rendered.suffix.lower() == ".mp4":
+            narration = drivers.render_voice(spec.brief, workdir, spec.voice.value)
+            if narration is not None:
+                rendered = drivers.attach_audio(rendered, narration)
+        artifact = store.publish_artifact(rendered, f"lab-{job_id[:8]}-{rendered.name}")
         store.update_job(job_id, "published", artifact=artifact)
     except Exception as exc:
         logging.getLogger("model-router-web").warning("laboratorio job=%s falló: %s", job_id, exc)
