@@ -91,6 +91,26 @@ usa ~24 GB de VRAM en la RTX 3090: no subir a 128K.
 4. Reiniciar con `systemctl --user restart llama-code-qwen3coder-abliterated.service`
    y esperar a que `/health` pase de 503 a 200.
 
+## Post-deploy 2026-11-27 — el cambio no estaba activo en producción
+
+El commit `dd26fd4` estaba en el repo, pero el proceso del gateway seguía siendo
+el que arrancó el 25/11 14:39 (`PID 1442`), es decir con `TASK_TO_MODEL["code"]`
+viejo en memoria. El journal lo demostraba: `target_model: coder-14b-100k` y
+`409 auto-switch disabled, no active model`.
+
+Causa del reinicio del modelo: el idle reaper disparó a las 26/11 23:55
+(`elapsed=639s`, `model=qwen3-coder-30b-abliterated`) y lo bajó limpio. Como
+`AUTO_SWITCH_DISABLED=1` impide arrancar modelos por su cuenta, el siguiente
+request de opencode terminó en 409 y hubo que cargar el modelo a mano.
+
+Acción: `systemctl --user start llama-code-qwen3coder-abliterated.service` y
+`systemctl --user restart model-router-gateway.service`. Verificado:
+`target_model: qwen3-coder-30b-abliterated`, HTTP 200, gateway `status: ready`.
+
+**Regla operativa:** después de tocar `src/gateway/detector.py` (o cualquier
+código del gateway) hay que reiniciar `model-router-gateway.service`; el gateway
+corre desde fuente (`python3 -m src.gateway.app`) y no recarga cambios solo.
+
 ## Referencias
 
 - Commit del fix de código: `dd26fd4 fix(gateway): route code tasks to Qwen3-Coder abliterated`
