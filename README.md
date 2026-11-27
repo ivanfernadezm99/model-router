@@ -53,6 +53,8 @@ curl -s http://127.0.0.1:8000/metrics
 - Los estados de los jobs se guardan en `~/.local/share/model-router/laboratorio/jobs.sqlite` y los artefactos se publican con rename atómico en `web/static/generacion/`.
 - Para desactivar el blueprint: `LABORATORIO_ENABLED=0` antes de iniciar `model-router-web.service`.
 
+La receta completa del spot promocional con voz argentina y música ACE-Step está en `docs/nutricionista-promo-argentina.md`.
+
 Prueba rápida:
 
 ```bash
