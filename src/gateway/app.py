@@ -275,13 +275,20 @@ async def v1_proxy(path: str, request: Request):
                     return resp
             except Exception:
                 pass
-        latency_ms = int((time.monotonic() - start) * 1000)
-        units_up = await active_unit_names(registry)
-        logger.warning(json.dumps({"request_id": request_id, "hint": task, "target_model": target_model, "queue_depth": queue.depth(), "latency_ms": latency_ms, "units_up": units_up, "error": "auto-switch disabled, no active model"}))
-        detail = "cargá un modelo manualmente desde el front"
-        if units_up:
-            detail += f" (systemd tiene arriba: {', '.join(units_up)} — probá de nuevo, el health tardó en responder)"
-        return JSONResponse({"error": f"auto-switch disabled: {detail}", "target": target_model, "units_up": units_up}, status_code=409)
+        # No model loaded + code: start the designated code backend on demand.
+        # Nothing is being torn down, so this is a start, not a swap; the
+        # manual-selection policy stays intact for every other case. Falling
+        # through reaches the normal exclusive start path below.
+        if task == "code" and orchestrator.active_model is None:
+            pass
+        else:
+            latency_ms = int((time.monotonic() - start) * 1000)
+            units_up = await active_unit_names(registry)
+            logger.warning(json.dumps({"request_id": request_id, "hint": task, "target_model": target_model, "queue_depth": queue.depth(), "latency_ms": latency_ms, "units_up": units_up, "error": "auto-switch disabled, no active model"}))
+            detail = "cargá un modelo manualmente desde el front"
+            if units_up:
+                detail += f" (systemd tiene arriba: {', '.join(units_up)} — probá de nuevo, el health tardó en responder)"
+            return JSONResponse({"error": f"auto-switch disabled: {detail}", "target": target_model, "units_up": units_up}, status_code=409)
     queue.set_swapping(target_model)
     try:
         ok = await orchestrator.switch_to(target_model)

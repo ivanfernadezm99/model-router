@@ -272,10 +272,36 @@ def test_auto_switch_disabled_still_passes_code_through(monkeypatch):
             "src.gateway.app.reconcile_active_model",
             new_callable=AsyncMock,
             return_value="coder-14b-190k",
-        ):
+        ), patch.object(app_mod.orchestrator, "switch_to", new=AsyncMock()) as mocked_switch:
             with patch("src.gateway.app.proxy_request", new=AsyncMock(return_value=JSONResponse({"ok": True}, status_code=200))):
                 c = TestClient(app_mod.app)
                 r = c.post("/v1/chat/completions", json={"messages": [{"role": "user", "content": "hola"}]})
     finally:
         app_mod.orchestrator.active_model = previous
     assert r.status_code == 200
+    mocked_switch.assert_not_awaited()
+
+
+def test_auto_switch_disabled_starts_code_when_no_active(monkeypatch):
+    # With no model loaded, a code request must start the code backend on
+    # demand. Nothing is being torn down, so this is a start, not a swap.
+    from fastapi.responses import JSONResponse
+    from src.gateway import app as app_mod
+
+    monkeypatch.setenv("AUTO_SWITCH_DISABLED", "1")
+    previous = app_mod.orchestrator.active_model
+    app_mod.orchestrator.active_model = None
+    try:
+        with patch("src.gateway.app.drop_stale_active", return_value=False), patch(
+            "src.gateway.app.reconcile_active_model", new_callable=AsyncMock, return_value=None
+        ), patch("src.orchestrator.health.poll_health", new=AsyncMock(return_value=False)), patch(
+            "src.gateway.app.proxy_request", new=AsyncMock(return_value=JSONResponse({"ok": True}, status_code=200))
+        ), patch.object(
+            app_mod.orchestrator, "switch_to", new=AsyncMock(return_value=True)
+        ) as mocked_switch:
+            c = TestClient(app_mod.app)
+            r = c.post("/v1/chat/completions", json={"messages": [{"role": "user", "content": "hola"}]})
+    finally:
+        app_mod.orchestrator.active_model = previous
+    assert r.status_code == 200
+    mocked_switch.assert_awaited_once_with("qwen3-coder-30b-abliterated")
