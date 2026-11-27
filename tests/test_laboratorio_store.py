@@ -44,6 +44,7 @@ def test_publish_copies_atomically(gallery, tmp_path):
     result = store.publish_artifact(src, "lab-prueba.mp4")
     assert result == "lab-prueba.mp4"
     assert (gallery / "lab-prueba.mp4").read_bytes() == b"contenido"
+    assert (gallery / "lab-prueba.mp4").stat().st_mode & 0o777 == 0o644
     assert not list(gallery.glob(".*tmp*"))
 
 

@@ -111,6 +111,7 @@ def publish_artifact(source: Path, name: str) -> str:
         ) as tmp:
             tmp_name = tmp.name
             tmp.write(source_path.read_bytes())
+        Path(tmp_name).chmod(0o644)
         os.replace(tmp_name, GALLERY_DIR / name)
     except Exception:
         if tmp_name:
