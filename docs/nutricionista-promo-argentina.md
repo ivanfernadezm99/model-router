@@ -55,6 +55,14 @@ Verificación del MP4 publicado:
 
 Para publicar, usar `web.laboratorio_store.publish_artifact`: escribe un temporal oculto y hace `os.replace` con permisos `0644`. Tras tocar `web/app.py` o templates, reiniciar `systemctl --user restart model-router-web.service` (Flask cachea la template).
 
+## Re-dub de todos los videos de nutrición
+
+Todos los videos `nutri-*` y `nutricionista-*` de la galería se re-doblaron con **una sola voz argentina: `es-AR-ElenaNeural`**, a velocidad natural. Para cada escena se genera el texto con longitud ajustada a su `data-duration`, se quita el silencio final del TTS (`areverse` + `silenceremove`), se aplica `atempo` suave para llenar el tiempo y se normaliza a −16 LUFS. La cama musical es la misma de ACE-Step local (loop del bed de 33 s, atenuado debajo de la voz).
+
+El audio se reemplaza con `ffmpeg -map 0:v:0 -c:v copy -map 1:a:0 -c:a aac`, así que **el video queda byte-identico**; solo cambia la pista de audio. Luego se publica con `web.laboratorio_store.publish_artifact` (rename atómico y permisos 0644).
+
+Verificado en los 10 MP4: duraciones originales conservadas, nivel medio ≈ −18 dB y **cero silencios > 1 s**. El caso delicado fue `nutricionista-module-full.mp4`: una frase con comas generaba dos pausas internas; se reescribió sin comas y se re-armó ese video.
+
 ## Estado
 
-Hecho y verificado. Pendiente del producto, no de este spot: render en vivo de RAEA/HyperFrames desde el botón «Enviar job» del Laboratorio, cancelar/reintentar jobs, link directo al artifact y metadata en la galería.
+Hecho y verificado. Pendiente del producto, no de estos videos: render en vivo de RAEA/HyperFrames desde el botón «Enviar job» del Laboratorio, cancelar/reintentar jobs, link directo al artifact y metadata en la galería.
