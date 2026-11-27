@@ -111,6 +111,25 @@ Acción: `systemctl --user start llama-code-qwen3coder-abliterated.service` y
 código del gateway) hay que reiniciar `model-router-gateway.service`; el gateway
 corre desde fuente (`python3 -m src.gateway.app`) y no recarga cambios solo.
 
+## Auto-arranque on-demand (2026-11-27, decisión del usuario)
+
+Con `AUTO_SWITCH_DISABLED=1` y `active_model=None`, un request `code` devolvía
+409 y obligaba a cargar el modelo a mano. Ahora ese único caso cae al path normal
+de arranque exclusivo: se inicia el backend de código y se proxea. **No se baja
+ni se reemplaza ningún modelo**, porque no hay ninguno activo. Los demás casos
+(image/video/vision y modelo activo pero no sano) siguen en modo manual.
+
+- `src/gateway/app.py`: excepción en el branch `AUTO_SWITCH_DISABLED` para
+  `task == "code" and active_model is None`.
+- Tests: `test_auto_switch_disabled_starts_code_when_no_active` (arranca con
+  `qwen3-coder-30b-abliterated`) y `test_auto_switch_disabled_still_passes_code_through`
+  ahora verifica `switch_to` **no** se llama si ya hay modelo activo.
+- Verificado en vivo: con el backend parado, el primer request tardó 77 s en
+  cargar y devolvió HTTP 200 (`swapped: true`, `SWITCH-BEGIN ... active_model=None`);
+  los requests concurrentes se encolaron con 202 y luego se sirvieron. Con modelo
+  activo, el siguiente request tardó 0,32 s y no generó otro `SWITCH-BEGIN`.
+- Suite: 29 passed. Commit `6b121f9`.
+
 ## Referencias
 
 - Commit del fix de código: `dd26fd4 fix(gateway): route code tasks to Qwen3-Coder abliterated`
