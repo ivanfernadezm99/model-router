@@ -155,7 +155,7 @@
 
   <script>
 var DESCS = {
-       vision: "🔮 Visión — Qwen3.8-27B-ABLITERATED Q4_K_M + mmproj F16, TODO en GPU (pesos + visor + KV). 64K ctx (sobra para imágenes), ~21GB VRAM, imagen ~7s a ~33 tok/s. Adjuntá una imagen y pedí la descripción. Para texto largo cargá la variante `qwen3-27b-abliterated-256k`.",
+       vision: "🔮🚀 Qwen3.8-27B ABLITERATED — texto y visión en el MISMO modelo: mmproj + KV en GPU, 256K ctx nativo, ~38 tok/s y ~4 s por imagen. Sin switchear: también sirve texto/chat por Hermes. Adjuntá imagen + prompt de descripción.",
        video: "Crea un video desde cero a partir de texto. Sin archivo: solo prompt. Ideal para escenas o fondos.",
        i2v: "Anima tu foto o video: paneo / zoom cinematográfico con tu prompt. ⚠️ REQUIERE imagen o video base.",
        avatar: "Te hace hablar: adjuntá tu foto y un audio con tu voz + el texto. ⚠️ REQUIERE foto + audio.",
@@ -176,7 +176,7 @@ var DESCS = {
     // única verdad del frente: qué modelo está cargado (sección 0 + /api/health).
     // La sección 1 (job) se habilita solo si su modelo coincide con este.
     var loadedModel = null;
-    var JOB_MODEL = { vision: 'vision-qwen3-27b-abliterated', video: 'wan-14b', i2v: 'wan-i2v-14b', avatar: 'echomimic-v2', image: 'qwen-image', flux: 'flux-schnell' };
+    var JOB_MODEL = { vision: 'qwen3-27b-abliterated-256k', video: 'wan-14b', i2v: 'wan-i2v-14b', avatar: 'echomimic-v2', image: 'qwen-image', flux: 'flux-schnell' };
     var descEl = document.getElementById('modelDesc');
     var imageWrap = document.getElementById('imageWrap');
     var audioWrap = document.getElementById('audioWrap');
@@ -625,7 +625,7 @@ function qualityScore(name, ctx) {
         else if (name.includes('14b-190k')) base = '⚠️ Qwen3/Qwen2.5-14B-Q4_K_M.gguf | DENSO 14B pérdida';
         else if (name.includes('250k')) base = '🐢 Qwen2.5-Coder-14B-Q4_K_M.gguf | DENSO 14B RAM lento';
         else if (name.includes('q5-65k')) base = 'Q5 corto';
-        else if (name.includes('256k')) base = '🚀🆕 QWEN3.8 27B ABLITERATED | DENSO, 256K NATIVO todo en GPU — modelo de texto';
+        else if (name.includes('256k')) base = '🔮🚀 QWEN3.8 27B ABLITERATED | DENSO 256K NATIVO + mmproj — texto y visión juntos';
          else if (name.includes('27b-abliterated')) base = '🔮 Qwen3.8-27B-ABLITERATED-Q4_K_M.gguf | DENSO 27B + mmproj visión 64K';
          else if (name === 'xtts') base = '🎙️ XTTS-v2 clonación de voz (Gradio :7860, bajo demanda)';
          else if (name.includes('vision')) base = '🔮 Qwen2.5-VL-7B-q4_k_m.gguf | DENSO 7B visión';
@@ -639,6 +639,7 @@ function qualityScore(name, ctx) {
     // Etiqueta de rol visible AL PRINCIPIO de cada opción: aunque el <select>
     // corte el texto, se sigue leyendo si el modelo es visión, texto, voz o gen.
     function roleOf(name) {
+      if (name === 'qwen3-27b-abliterated-256k') return { tag: '🔮🚀 VISIÓN + TEXTO', cls: 'vision' };
       if (name.indexOf('vision') !== -1) return { tag: '🔮 VISIÓN', cls: 'vision' };
       if (name === 'xtts') return { tag: '🎙️ VOZ', cls: 'voice' };
       if (name.indexOf('wan') !== -1 || name === 'sdxl' || name === 'qwen-image' || name === 'flux-schnell' || name === 'echomimic-v2') return { tag: '🎬 GENERACIÓN', cls: 'gen' };
@@ -655,7 +656,7 @@ function qualityScore(name, ctx) {
         var fallback = d.default_model || saved || null;
         // sort: 30B Q4 primero (100/150/190), luego Q5, luego 14B
 MODELS_CACHE.sort(function(a,b){
-            var order = ['qwen3-27b-abliterated-256k','vision-qwen3-27b-abliterated','qwen3-27b-flagship','qwen3-coder-30b-abliterated','qwen3-coder-30b-abliterated-190k-ram','coder-30b-a3b','coder-30b-128k','coder-30b-150k','coder-30b-190k','coder-14b-100k','coder-14b-150k','coder-14b-190k','coder-14b-250k-ram','coder-q5-65k','wan-2.2-t2v','wan-14b','wan-i2v-14b','sdxl','qwen-image','echomimic-v2','nimble-9b-decision','xtts'];
+            var order = ['qwen3-27b-abliterated-256k','qwen3-27b-flagship','qwen3-coder-30b-abliterated','qwen3-coder-30b-abliterated-190k-ram','coder-30b-a3b','coder-30b-128k','coder-30b-150k','coder-30b-190k','coder-14b-100k','coder-14b-150k','coder-14b-190k','coder-14b-250k-ram','coder-q5-65k','wan-2.2-t2v','wan-14b','wan-i2v-14b','sdxl','qwen-image','echomimic-v2','nimble-9b-decision','xtts'];
            var ia = order.indexOf(a.name); var ib = order.indexOf(b.name);
            if (ia === -1) ia = 99; if (ib === -1) ib = 99;
            return ia - ib;
@@ -666,7 +667,7 @@ MODELS_CACHE.sort(function(a,b){
           var q = qualityTag(m.name, m.ctx);
           var score = qualityScore(m.name, m.ctx);
           var stars = '★'.repeat(Math.round(score)) + '☆'.repeat(5 - Math.round(score));
-          var isNew = (m.name === 'qwen3-27b-abliterated-256k' || m.name === 'vision-qwen3-27b-abliterated' || m.name === 'qwen3-27b-flagship' || m.name === 'qwen3-coder-30b-abliterated' || m.name === 'qwen3-coder-30b-abliterated-190k-ram' || m.name === 'wan-2.2-t2v');
+          var isNew = (m.name === 'qwen3-27b-abliterated-256k' || m.name === 'qwen3-27b-flagship' || m.name === 'qwen3-coder-30b-abliterated' || m.name === 'qwen3-coder-30b-abliterated-190k-ram' || m.name === 'wan-2.2-t2v');
           o.textContent = (m.active ? '● ' : '○ ') + roleOf(m.name).tag + ' · ' + (isNew ? '🆕 ' : '') + m.name + ' — ' + fmtCtxShort(m.ctx) + ' ctx — ' + fmtGB(m.vram_mb || 0) + 'GB — ' + q + ' ' + stars + (m.active ? ' [ACTIVO]' : '') + (m.name === d.default_model ? ' ★ default' : '');
           if (m.active) o.selected = true;
           else if (!hasActive && fallback && m.name === fallback) o.selected = true;

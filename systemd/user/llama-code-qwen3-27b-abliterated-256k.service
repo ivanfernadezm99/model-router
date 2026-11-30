@@ -1,10 +1,10 @@
 [Unit]
-Description=Llama Qwen3.8-27B ABLITERATED denso Q4_K_M 256K nativo (RTX 3090, KV en GPU, sin mmproj)
+Description=Llama Qwen3.8-27B ABLITERATED texto+vision Q4_K_M 256K nativo (RTX 3090, mmproj + KV en GPU)
 After=network.target
 
 [Service]
 Type=simple
-ExecStart=/home/servidor/llama.cpp/build/bin/llama-server -m /home/servidor/Modelos/Qwen3.8-27B-ABLITERATED-Q4_K_M.gguf -ngl 99 -c 262144 -np 1 -fa on -ctk q4_0 -ctv q4_0 -b 2048 -ub 512 --jinja --host 127.0.0.1 --port 8082 --alias local-template
+ExecStart=/home/servidor/llama.cpp/build/bin/llama-server -m /home/servidor/Modelos/Qwen3.8-27B-ABLITERATED-Q4_K_M.gguf --mmproj /home/servidor/Modelos/mmproj-Qwen3.8-27B-ABLITERATED-F16.gguf -ngl 99 -c 262144 -np 1 -fa on -ctk q4_0 -ctv q4_0 -b 2048 -ub 512 --jinja --host 127.0.0.1 --port 8082 --alias local-template
 Restart=always
 RestartSec=5
 Environment=PYTHONUNBUFFERED=1

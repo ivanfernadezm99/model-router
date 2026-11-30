@@ -10,14 +10,14 @@
 - Qwen3-Coder-30B-A3B abliterated Q4_K_M (uncensored) → `/home/servidor/Modelos/Huihui-Qwen3-Coder-30B-A3B-Instruct-abliterated.i1-Q4_K_M.gguf` (18 GB)
 
 ## Modelos disponibles en config.yaml (15, todos con archivos existentes)
-- nimble-9b-decision, qwen3-27b-flagship, qwen3-27b-abliterated-256k (🚀 texto denso, 256K nativo KV en GPU, 22466 MiB, 33,6 tok/s), vision-qwen3-27b-abliterated (🔮 mmproj + KV en GPU, 64K), coder-14b-100k/150k/190k/250k-ram
+- nimble-9b-decision, qwen3-27b-flagship, qwen3-27b-abliterated-256k (🔮🚀 texto + visión en UN proceso, 256K nativo, mmproj + KV en GPU, 23863 MiB, 38 tok/s, 3,8 s/imagen), coder-14b-100k/150k/190k/250k-ram
 - wan-14b, wan-i2v-14b, echomimic-v2, sdxl, qwen-image
 - qwen3-coder-30b-abliterated (100K, VRAM)
 - qwen3-coder-30b-abliterated-190k-ram (190K, RAM offload)
 - wan-2.2-t2v (via ComfyUI)
 
 ## Modelos eliminados (archivos faltantes)
-qwen3-27b-xl, coder-30b-a3b/128k/150k/190k, qwen3-14b-190k, coder-q5-65k (y vision-7b, reemplazado el 2026-11-30 por `vision-qwen3-27b-abliterated`)
+qwen3-27b-xl, coder-30b-a3b/128k/150k/190k, qwen3-14b-190k, coder-q5-65k (y vision-7b, reemplazado el 2026-11-30 por `qwen3-27b-abliterated-256k`, que hace texto y visión juntos)
 
 ## XTTS bajo demanda (2026-11-30)
 - Antes: `xtts.service` era un servicio de **sistema** permanente (`/opt/xtts/start.sh`, Gradio :7860) con XTTS-v2 cargado en CUDA desde el arranque → ~2094 MiB de VRAM ocupados 24/7.

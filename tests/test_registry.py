@@ -70,25 +70,22 @@ def test_ssrf():
     validate_health("/system_stats", 8188)
 
 
-def test_vision_qwen3_27b_abliterated_registered():
-    """Variante visión: 8083, mmproj en GPU y contexto corto (todo en GPU)."""
+def test_qwen_27b_combines_text_and_vision_in_one_process():
+    """Un solo modelo: 256K nativo, mmproj y KV en GPU, sin --no-kv-offload."""
     r = Registry("config.yaml").load()
-    spec = r.resolve("vision-qwen3-27b-abliterated")
-    assert spec["port"] == 8083
+    spec = r.resolve("qwen3-27b-abliterated-256k")
     args = spec["args"]
     assert "--mmproj" in args
     assert args[args.index("--mmproj") + 1].endswith("mmproj-Qwen3.8-27B-ABLITERATED-F16.gguf")
     assert "--no-kv-offload" not in args
-    assert int(args[args.index("-c") + 1]) < 200000
-
-
-def test_text_variant_has_native_256k_and_no_mmproj():
-    """Variante texto: 256K nativo con KV en GPU, sin proyector de visión."""
-    r = Registry("config.yaml").load()
-    args = r.resolve("qwen3-27b-abliterated-256k")["args"]
-    assert "--mmproj" not in args
-    assert "--no-kv-offload" not in args
     assert int(args[args.index("-c") + 1]) == 262144
+
+
+def test_vision_task_uses_the_combined_model():
+    """Una imagen por chat no debe switchear: vision apunta al mismo modelo."""
+    from src.gateway.detector import task_to_model
+
+    assert task_to_model("vision") == "qwen3-27b-abliterated-256k"
 
 
 def test_xtts_is_on_demand_registry_entry():
