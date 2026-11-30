@@ -17,6 +17,10 @@ a pika callback and the missed heartbeats killed the connection.
 
 Safety: ``publish_job`` returns False (it never raises) when the broker is down,
 so the router can translate that into an honest 503 instead of a fake 202.
+
+Connection strategy: fresh connection per publish (no caching). This avoids
+stale connection issues in FastAPI where requests are sporadic and the cached
+BlockingConnection heartbeats aren't processed by a background thread.
 """
 
 import json
@@ -50,10 +54,6 @@ RETRY_DELAY_MS: Dict[int, int] = {1: 60_000, 2: 300_000, 3: 900_000}
 CONNECT_TIMEOUT_SECONDS = 5
 DEFAULT_URL = "amqp://guest:guest@127.0.0.1:5672/"
 
-_connection: Optional[pika.BlockingConnection] = None
-_channel: Optional[pika.adapters.blocking_connection.BlockingChannel] = None
-_topology_declared = False
-
 
 def broker_url() -> str:
     return os.getenv("RABBITMQ_URL", DEFAULT_URL)
@@ -63,6 +63,7 @@ def connection_parameters() -> pika.ConnectionParameters:
     params = pika.URLParameters(broker_url())
     params.socket_timeout = CONNECT_TIMEOUT_SECONDS
     params.blocked_connection_timeout = 300
+    params.heartbeat = 30
     return params
 
 
@@ -73,30 +74,6 @@ def connect() -> pika.BlockingConnection:
 
 def delay_queue_name(kind: str) -> str:
     return f"jobs.delay.{kind}"
-
-
-def _reset() -> None:
-    """Drop the cached connection/channel so the next call reconnects."""
-    global _connection, _channel, _topology_declared
-    try:
-        if _connection is not None and _connection.is_open:
-            _connection.close()
-    except Exception:
-        pass
-    _connection = None
-    _channel = None
-    _topology_declared = False
-
-
-def _get_channel() -> pika.adapters.blocking_connection.BlockingChannel:
-    global _connection, _channel, _topology_declared
-    if _connection is None or _connection.is_closed:
-        _connection = connect()
-        _channel = None
-        _topology_declared = False
-    if _channel is None or _channel.is_closed:
-        _channel = _connection.channel()
-    return _channel
 
 
 def declare_topology(ch) -> None:
@@ -132,22 +109,29 @@ def declare_topology(ch) -> None:
     ch.queue_bind(queue=FAILED_QUEUE, exchange=DLX_EXCHANGE, routing_key=FAILED_ROUTING_KEY)
 
 
-def ensure_topology() -> bool:
-    """Declare the topology once per live connection.
-
-    Returns False (never raises) when the broker is unreachable.
-    """
-    global _topology_declared
-    if _topology_declared:
-        return True
+def _with_fresh_channel(fn):
+    """Execute fn with a fresh connection/channel, closing it after."""
+    conn = None
+    ch = None
     try:
-        declare_topology(_get_channel())
-        _topology_declared = True
-        return True
+        conn = connect()
+        ch = conn.channel()
+        declare_topology(ch)
+        return fn(ch)
     except (AMQPConnectionError, AMQPChannelError, OSError) as exc:
-        logger.error("RabbitMQ topology declaration failed: %s", exc)
-        _reset()
-        return False
+        logger.error("RabbitMQ operation failed: %s", exc)
+        return None
+    finally:
+        try:
+            if ch and ch.is_open:
+                ch.close()
+        except Exception:
+            pass
+        try:
+            if conn and conn.is_open:
+                conn.close()
+        except Exception:
+            pass
 
 
 def publish_job(
@@ -159,11 +143,8 @@ def publish_job(
     reason: Optional[str] = None,
 ) -> bool:
     """Publish one job. Returns False when the broker is down; never raises."""
-    try:
-        if not ensure_topology():
-            return False
-        ch = _get_channel()
 
+    def _do_publish(ch):
         body = json.dumps(
             {"job_id": job_id, "kind": kind, "payload": payload},
             ensure_ascii=False,
@@ -202,10 +183,6 @@ def publish_job(
                 job_id, EXCHANGE, kind, attempt,
             )
         return True
-    except (AMQPConnectionError, AMQPChannelError, OSError) as exc:
-        logger.error("RabbitMQ publish failed for job %s: %s", job_id, exc)
-        _reset()
-        return False
-    except Exception as exc:
-        logger.error("RabbitMQ publish unexpected error for job %s: %s", job_id, exc, exc_info=True)
-        return False
+
+    result = _with_fresh_channel(_do_publish)
+    return result is True

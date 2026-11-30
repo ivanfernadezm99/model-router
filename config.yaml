@@ -303,6 +303,16 @@ models:
     - 127.0.0.1
     - --port
     - '8188'
+  flux-schnell:
+    service: sdxl.service
+    port: 8188
+    health_endpoint: /system_stats
+    vram_mb: 10000
+    args:
+    - --listen
+    - 127.0.0.1
+    - --port
+    - '8188'
   qwen3-coder-30b-abliterated-190k-ram:
     service: llama-code-qwen3coder-abliterated-190k.service
     port: 8082

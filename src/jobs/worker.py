@@ -115,8 +115,15 @@ def _get_orchestrator():
     return orchestrator, registry
 
 
-def _target_for_kind(kind: str) -> str:
+def _target_for_kind(kind: str, payload: dict | None = None) -> str:
     mapping = {"video": "wan-14b", "i2v": "wan-i2v-14b", "avatar": "echomimic-v2", "image": "qwen-image"}
+    # Si el payload especifica un modelo, usarlo (permite flux-schnell, etc.)
+    if payload and payload.get("model"):
+        model = payload["model"]
+        # alias para compatibilidad con frontend
+        if model == "flux":
+            return "flux-schnell"
+        return model
     return mapping.get(kind, "sdxl")
 
 
@@ -301,6 +308,23 @@ def _qwen_image_workflow(prompt: str, width: int, height: int, steps: int, cfg: 
     }
 
 
+# FLUX.1-schnell workflow (distilled, 4-8 steps, no negative prompt needed)
+# CLIP type "sd3" funciona para FLUX.1 (usa arquitectura dual CLIP+T5 similar a SD3)
+FLUX_NEGATIVE = ""
+
+def _flux_schnell_workflow(prompt: str, width: int, height: int, steps: int, cfg: float, seed: int) -> dict:
+    return {
+        "1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": "flux1-schnell-fp8.safetensors"}},
+        "2": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["1", 1], "text": prompt}},
+        "3": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["1", 1], "text": ""}},
+        "4": {"class_type": "EmptySD3LatentImage", "inputs": {"width": width, "height": height, "batch_size": 1}},
+        "5": {"class_type": "ModelSamplingFlux", "inputs": {"model": ["1", 0], "max_shift": 1.0, "base_shift": 0.0, "width": width, "height": height}},
+        "6": {"class_type": "KSampler", "inputs": {"model": ["5", 0], "positive": ["2", 0], "negative": ["3", 0], "latent_image": ["4", 0], "seed": seed, "steps": steps, "cfg": cfg, "sampler_name": "euler", "scheduler": "simple", "denoise": 1.0}},
+        "7": {"class_type": "VAEDecode", "inputs": {"samples": ["6", 0], "vae": ["1", 2]}},
+        "8": {"class_type": "SaveImage", "inputs": {"filename_prefix": "router-flux", "images": ["7", 0]}},
+    }
+
+
 async def _run_comfyui_img2img(port: int, payload: dict, job_id: str, photo_path: str) -> dict:
     """Restyle: redibuja la foto 'similar pero nueva' (denoise 0.65).
     Los textos finales los pega PIL después — lo que salga deformado no importa."""
@@ -432,6 +456,66 @@ async def _run_comfyui_t2i(port: int, payload: dict, job_id: str) -> dict:
         return {"file": dst, "seed": seed, "comfyui_file": img["filename"], "overlays": len(overlays), "messages": len(messages)}
 
 
+async def _run_comfyui_flux_t2i(port: int, payload: dict, job_id: str) -> dict:
+    """Genera foto fija con FLUX.1-schnell vía ComfyUI. Retorna dict con file o backend_error.
+    
+    FLUX.1-schnell es un modelo destilado: usa 4-8 steps y cfg 1.0 siempre.
+    Ignora los presets de quality (draft/balanced/max) que son para Qwen-Image.
+    """
+    import random
+    import time
+    width = int(payload.get("width") or 1024)
+    height = int(payload.get("height") or 1024)
+    # FLUX schnell: siempre 4 steps, cfg 1.0 (ignora quality presets)
+    steps = 4
+    cfg = 1.0
+    seed = int(payload.get("seed") or random.randint(1, 2**31 - 1))
+    prompt = payload.get("prompt", "")
+    wf = _flux_schnell_workflow(prompt, width, height, steps, cfg, seed)
+    async with httpx.AsyncClient(timeout=300) as client:
+        r = await client.post(f"http://127.0.0.1:{port}/prompt", json={"prompt": wf})
+        r.raise_for_status()
+        prompt_id = r.json()["prompt_id"]
+        logger.warning("comfyui flux t2i job=%s prompt_id=%s seed=%s steps=%s", job_id, prompt_id, seed, steps)
+        deadline = time.monotonic() + COMFY_POLL_TIMEOUT_S
+        while True:
+            h = await client.get(f"http://127.0.0.1:{port}/history/{prompt_id}")
+            h.raise_for_status()
+            hist = h.json().get(prompt_id, {})
+            # FLUX workflow: SaveImage es nodo "8"
+            outs = (hist.get("outputs") or {}).get("8", {}).get("images", [])
+            if outs:
+                break
+            if time.monotonic() >= deadline:
+                return {"backend_error": f"comfyui flux timeout {COMFY_POLL_TIMEOUT_S}s sin imagen (prompt {prompt_id})"}
+            await asyncio.sleep(COMFY_POLL_INTERVAL_S)
+        img = outs[0]
+        v = await client.get(
+            f"http://127.0.0.1:{port}/view",
+            params={"filename": img["filename"], "subfolder": img.get("subfolder", ""), "type": img.get("type", "output")},
+        )
+        v.raise_for_status()
+        fname = f"{job_id}.png"
+        dst = os.path.join(OUTPUT_DIR, fname)
+        with open(dst, "wb") as f:
+            f.write(v.content)
+        logger.warning("comfyui flux t2i job=%s done file=%s", job_id, dst)
+        # texto exacto encima del fondo (igual que qwen-image)
+        overlays = payload.get("overlays") or []
+        if overlays:
+            try:
+                apply_text_overlays(dst, overlays)
+            except Exception as exc:
+                logger.warning("overlays failed job=%s err=%s — se entrega el fondo igual", job_id, exc)
+        messages = payload.get("messages") or []
+        if messages:
+            try:
+                apply_chat_messages(dst, messages)
+            except Exception as exc:
+                logger.warning("chat failed job=%s err=%s — se entrega igual", job_id, exc)
+        return {"file": dst, "seed": seed, "comfyui_file": img["filename"], "overlays": len(overlays), "messages": len(messages)}
+
+
 def _photo_to_file(photo: str, job_id: str) -> str | None:
     """Guarda foto base (data-url jpg/png/webp) como archivo del job."""
     import base64
@@ -469,7 +553,7 @@ async def _run_job_async(job_id: str, kind: str, payload: dict, job_queue: JobQu
         logger.warning("job %s update to running failed: %s", job_id, exc)
         return
 
-    target = _target_for_kind(kind)
+    target = _target_for_kind(kind, payload)
     # foto base SIN restyle: no necesita GPU ni switch — fondo tal cual + overlays encima.
     # Instantáneo y no voltea el modelo activo (ideal para avisos sobre fotos).
     if kind == "image" and payload.get("photo") and not payload.get("restyle"):
@@ -575,7 +659,14 @@ async def _run_job_async(job_id: str, kind: str, payload: dict, job_queue: JobQu
                 elif kind == "image":
                     spec = registry.resolve(target)
                     port = int(spec["port"])
-                    if payload.get("photo") and payload.get("restyle"):
+                    if target == "flux-schnell":
+                        # FLUX.1-schnell text-to-image vía ComfyUI.
+                        gen = await _run_comfyui_flux_t2i(port, payload, job_id)
+                        if gen.get("file"):
+                            result_payload.update(gen)
+                        else:
+                            result_payload["backend_error"] = gen.get("backend_error", "comfyui flux sin imagen")
+                    elif payload.get("photo") and payload.get("restyle"):
                         # restyle: la foto se redibuja "similar pero nueva" (img2img).
                         # El texto sale deformado a propósito: los finales los pega PIL.
                         base0 = _photo_to_file(payload["photo"], job_id + "-src")

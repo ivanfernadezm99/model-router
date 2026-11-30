@@ -12,7 +12,7 @@ import httpx
 from src.common.notify import notify_error
 from src.common.validation import holds_ok, validate_np
 from src.orchestrator.health import HARD_TIMEOUT_S, POLL_INTERVAL_S, poll_health, wait_http_200
-from src.orchestrator.vram import check_vram_for_model, get_vram_used_mb
+from src.orchestrator.vram import check_vram_for_model, get_vram_used_mb, TOTAL_VRAM_MB
 
 logger = logging.getLogger(__name__)
 
@@ -300,12 +300,16 @@ class Orchestrator:
                 notify_error(f"Switch bloqueado: holds faltan", f"target={target} — cuda/kornia no disponibles")
                 return False
 
-            can, used = check_vram_for_model(spec["vram_mb"])
-            if not can:
-                logger.warning("vram block target=%s needed=%s used=%s", target, spec["vram_mb"], used)
-                if used is None:
-                    notify_error(f"Switch bloqueado: VRAM sin lectura", f"target={target} needed={spec['vram_mb']}MB")
-                    return False
+            # VRAM pre-check: solo validar que el modelo OBJETIVO cabe en 24GB total.
+            # El modelo actual se va a parar (stop_current + stop de to_stop abajo),
+            # así que no sumamos el used actual. Fail-closed si no se puede leer VRAM.
+            used = get_vram_used_mb()
+            if used is None:
+                notify_error(f"Switch bloqueado: VRAM sin lectura", f"target={target} needed={spec['vram_mb']}MB")
+                return False
+            if spec["vram_mb"] > TOTAL_VRAM_MB:
+                notify_error(f"Switch bloqueado: modelo excede 24GB", f"target={target} needed={spec['vram_mb']}MB")
+                return False
 
             # detener servicio actual ANTES de arrancar el nuevo.
             # Sin esto, un servicio en puerto diferente sigue "active"

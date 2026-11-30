@@ -66,11 +66,31 @@
   {% endif %}
 
 <div class="card" style="position:sticky; top:8px; z-index:5; display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+    <input id="gallerySearch" type="search" placeholder="🔍 Buscar por nombre…" aria-label="Buscar en la galería"
+           value="{{ q }}" style="flex:1; min-width:220px;" oninput="filterGallery()">
+    <span id="filterCount" class="muted small"></span>
     <strong id="selCount" class="small">0 seleccionadas</strong>
     <button id="sendBatchBtn" class="btn primary" type="button" disabled onclick="sendSelectedToComposer()">📤 Enviar al composer</button>
     <button class="btn" type="button" onclick="toggleSelectAll()">Seleccionar todo</button>
     <button class="btn" type="button" onclick="clearSelection()">Limpiar</button>
+    <button id="deleteSelectedBtn" class="btn" type="button" disabled
+            style="border-color:var(--err); color:var(--err);" onclick="deleteSelected()">🗑️ Borrar seleccionados</button>
     <span id="batchHint" class="muted small"></span>
+  </div>
+
+  <div class="card" style="display:flex; align-items:center; justify-content:center; gap:14px; flex-wrap:wrap;">
+    {% if page > 1 %}
+      <a class="btn" href="/generacion?page={{ page - 1 }}{% if q %}&q={{ q|urlencode }}{% endif %}">← Anterior</a>
+    {% else %}
+      <span class="btn muted" style="opacity:.4;">← Anterior</span>
+    {% endif %}
+    <strong>Página {{ page }} de {{ total_pages }}</strong>
+    <span class="muted small">{{ count }} pieza{{ '' if count == 1 else 's' }} · {{ per_page }} por página</span>
+    {% if page < total_pages %}
+      <a class="btn" href="/generacion?page={{ page + 1 }}{% if q %}&q={{ q|urlencode }}{% endif %}">Siguiente →</a>
+    {% else %}
+      <span class="btn muted" style="opacity:.4;">Siguiente →</span>
+    {% endif %}
   </div>
 
   <h2>Imágenes</h2>
@@ -169,7 +189,19 @@ function redirectToPOSLogin() {
   window.location.href = POS_LOGIN_URL + '?returnUrl=' + encodeURIComponent(returnTo);
 }
 
+// La selección se guarda por nombre en sessionStorage para que sobreviva
+// al cambio de página (el paginado recarga el documento).
+const SEL_KEY = 'gallerySelected';
+function getSelectedNames() {
+  try { return JSON.parse(sessionStorage.getItem(SEL_KEY) || '[]'); }
+  catch (_) { return []; }
+}
+function saveSelectedNames(names) {
+  try { sessionStorage.setItem(SEL_KEY, JSON.stringify(names)); } catch (_) {}
+}
+
 function getSelected() {
+  // Solo devuelve lo seleccionado que está en ESTA página (tiene URL).
   return Array.from(document.querySelectorAll('.sel:checked')).map(cb => ({
     url: cb.dataset.mediaUrl,
     name: cb.dataset.mediaName || 'pieza'
@@ -177,26 +209,98 @@ function getSelected() {
 }
 
 function onSelectChange() {
-  const n = getSelected().length;
+  // Sincronizar checkbox visibles -> storage (conservando selecciones de otras páginas)
+  const visibles = Array.from(document.querySelectorAll('.sel')).map(c => c.dataset.mediaName);
+  const set = new Set(getSelectedNames());
+  document.querySelectorAll('.sel').forEach(cb => {
+    if (cb.checked) set.add(cb.dataset.mediaName);
+    else set.delete(cb.dataset.mediaName);
+  });
+  // descartar nombres que ya no existen en esta página solo si no están checkeados
+  saveSelectedNames(Array.from(set));
+  const n = getSelectedNames().length;
   document.getElementById('selCount').textContent = n + ' seleccionada' + (n === 1 ? '' : 's');
-  const btn = document.getElementById('sendBatchBtn');
-  btn.disabled = n === 0;
+  document.getElementById('sendBatchBtn').disabled = n === 0;
+  document.getElementById('deleteSelectedBtn').disabled = n === 0;
   const hint = document.getElementById('batchHint');
   if (n > 5) hint.textContent = '⚠ muchas piezas = upload pesado (base64)';
   else hint.textContent = '';
 }
 
+// Búsqueda en servidor (debounce): el filter ocurre antes de paginar, así
+// no se descargan las 68+ piezas de golpe.
+let _searchTimer = null;
+function filterGallery() {
+  const raw = (document.getElementById('gallerySearch').value || '').trim();
+  document.getElementById('filterCount').textContent = raw ? 'buscando…' : '';
+  clearTimeout(_searchTimer);
+  _searchTimer = setTimeout(() => {
+    const params = new URLSearchParams();
+    if (raw) params.set('q', raw);
+    window.location.href = '/generacion' + (params.toString() ? '?' + params.toString() : '');
+  }, 450);
+}
+
+// "Seleccionar todo" only affects the currently visible (filtered) cards.
 function toggleSelectAll() {
-  const boxes = document.querySelectorAll('.sel');
-  const allChecked = Array.from(boxes).every(b => b.checked);
+  const boxes = Array.from(document.querySelectorAll('.sel'))
+    .filter(b => b.closest('.art') && b.closest('.art').style.display !== 'none');
+  const allChecked = boxes.length > 0 && boxes.every(b => b.checked);
   boxes.forEach(b => { b.checked = !allChecked; });
   onSelectChange();
 }
 
+async function deleteSelected() {
+  const items = getSelected();
+  if (!items.length) { alert('Seleccioná al menos una pieza.'); return; }
+  const names = items.map(i => i.name);
+  const detalle = names.length <= 12 ? '\n\n' + names.join('\n') : '\n\n(' + names.length + ' archivos)';
+  if (!confirm('¿Borrar ' + names.length + ' pieza(s) del disco?' + detalle +
+               '\n\nEsta acción es IRREVERSIBLE.')) return;
+
+  const btn = document.getElementById('deleteSelectedBtn');
+  btn.disabled = true;
+  const original = btn.textContent;
+  btn.textContent = '⏳ Borrando…';
+  try {
+    const res = await fetch('/generacion/delete-selected', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ names: names })
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const out = await res.json();
+    if (out.skipped && out.skipped.length) {
+      alert('No se pudieron borrar: ' + out.skipped.join(', '));
+    }
+    if (out.deleted && out.deleted.length) {
+      // Quitar lo borrado de la selección persistida y recargar.
+      const borrados = new Set(out.deleted);
+      saveSelectedNames(getSelectedNames().filter(n => !borrados.has(n)));
+      window.location.reload();
+      return;
+    }
+  } catch (e) {
+    alert('Error al borrar: ' + e.message);
+  }
+  btn.disabled = false;
+  btn.textContent = original;
+}
+
 function clearSelection() {
   document.querySelectorAll('.sel').forEach(b => { b.checked = false; });
+  saveSelectedNames([]);
   onSelectChange();
 }
+
+// Restaurar selección guardada al cargar la página (viene de otra página).
+(function restoreGallerySelection() {
+  const set = new Set(getSelectedNames());
+  document.querySelectorAll('.sel').forEach(cb => {
+    if (set.has(cb.dataset.mediaName)) cb.checked = true;
+  });
+  onSelectChange();
+})();
 
 function restoreSelection() {
   let raw = null;

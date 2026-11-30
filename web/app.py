@@ -27,6 +27,7 @@ MODEL_ENDPOINTS = {
      "i2v": "i2v",
      "avatar": "avatar",
      "image": "image",
+     "flux": "image",
    }
 
 
@@ -176,12 +177,30 @@ def generacion():
     names = [p.name for p in base.iterdir()
              if p.is_file() and p.suffix.lower() in (".png", ".mp4")
              and not p.name.startswith(".")]
-    # avisos primero (y la hoja de contacto al frente), después el resto
-    names.sort(key=lambda n: (0 if n.startswith("aviso-00") else
-                              1 if n.startswith("aviso-") else 2, n))
+    # Hoja de contacto al frente; el resto por fecha de modificación
+    # descendente: lo recién generado aparece en la primera página.
+    names.sort(key=lambda n: (0 if n.startswith("aviso-00") else 1,
+                              -(base / n).stat().st_mtime_ns, n))
+
+    # Búsqueda en servidor: filtra ANTES de paginar para no mandar todo el HTML.
+    q = (request.args.get("q") or "").strip()
+    if q:
+        ql = q.lower()
+        names = [n for n in names
+                 if ql in n.lower() or ql in _asset_label(n).lower()]
+
+    total = len(names)
+    per_page = 20
+    try:
+        page = int(request.args.get("page", 1))
+    except (TypeError, ValueError):
+        page = 1
+    total_pages = max(1, (total + per_page - 1) // per_page)
+    page = min(max(page, 1), total_pages)
+    page_names = names[(page - 1) * per_page: page * per_page]
 
     sheet, assets = None, []
-    for name in names:
+    for name in page_names:
         p = base / name
         entry = {
             "name": name,
@@ -201,26 +220,68 @@ def generacion():
     # estar". Si borrás una pieza desaparece y la página no la reclama. Solo
     # mostramos un aviso neutro cuando la galería quedó vacía.
     return render_template("generacion.html", assets=assets, sheet=sheet,
-                           empty=not names, count=len(names),
-                           avisos_src=AVISOS_SRC, base_dir=str(base))
+                           empty=total == 0, count=total,
+                           page=page, total_pages=total_pages, per_page=per_page,
+                           q=q, avisos_src=AVISOS_SRC, base_dir=str(base))
+
+
+def _safe_asset_path(name):
+    """Devuelve el Path validado de un artefacto de la galería, o None.
+
+    Un nombre es seguro cuando: no está vacío, no empieza con punto, no tiene
+    separadores de ruta, resuelve dentro de la carpeta de la galería, es un
+    archivo existente y su extensión es PNG o MP4.
+    """
+    import pathlib
+
+    base = _generacion_dir().resolve()
+    simple = bool(name) and not name.startswith(".") and pathlib.PurePath(name).name == name
+    if not simple:
+        return None
+    p = (base / name).resolve()
+    if p.parent != base or not p.is_file() or p.suffix.lower() not in (".png", ".mp4"):
+        return None
+    return p
 
 
 @app.route("/generacion/delete/<name>", methods=["POST"])
 def generacion_delete(name):
-    """Borra un artefacto de la galería.
-
-    El nombre se sanea: tiene que ser un nombre simple (sin separadores de ruta)
-    y la ruta resuelta tiene que quedar dentro de la carpeta de la galería."""
-    import pathlib
+    """Borra un artefacto de la galería (borrado físico del disco)."""
     from flask import redirect, url_for
 
-    base = _generacion_dir().resolve()
-    simple = bool(name) and not name.startswith(".") and pathlib.PurePath(name).name == name
-    if simple:
-        p = (base / name).resolve()
-        if p.parent == base and p.is_file() and p.suffix.lower() in (".png", ".mp4"):
-            p.unlink()
+    p = _safe_asset_path(name)
+    if p is not None:
+        p.unlink()
     return redirect(url_for("generacion"))
+
+
+@app.route("/generacion/delete-selected", methods=["POST"])
+def generacion_delete_selected():
+    """Borra varios artefactos a la vez, aplicando el mismo saneamiento.
+
+    Cada nombre se valida por separado: los nombres inseguros se omiten y se
+    devuelven en `skipped` para que el frente pueda informarlos.
+    """
+    from flask import jsonify, request
+
+    data = request.get_json(silent=True) or {}
+    names = data.get("names")
+    if not isinstance(names, list):
+        return jsonify({"error": "se espera una lista de nombres"}), 400
+
+    deleted, skipped = [], []
+    for name in names:
+        p = _safe_asset_path(name) if isinstance(name, str) else None
+        if p is None:
+            skipped.append(name)
+            continue
+        try:
+            p.unlink()
+            deleted.append(name)
+        except OSError:
+            skipped.append(name)
+
+    return jsonify({"deleted": deleted, "skipped": skipped})
 
 
 @app.route("/api/ECFileManager/<path:subpath>", methods=["GET", "POST", "PUT", "DELETE"])
@@ -310,6 +371,7 @@ MODEL_DESCS = {
      "qwen3-coder-30b-abliterated": "🆕 NUEVO UNCENSORED — Qwen3-Coder-30B-A3B-Instruct-abliterated (Huihui) Q4_K_M | MoE 30B (3B activos) | SIN FILTROS/INHIBICIONES. 100K ctx (max en VRAM 24GB), ~18GB VRAM, todo en GPU. Para code sin bloqueos. Va por gateway /v1.",
      "qwen3-coder-30b-abliterated-190k-ram": "🆕 NUEVO UNCENSORED — Qwen3-Coder-30B-A3B-Instruct-abliterated (Huihui) Q4_K_M | MoE 30B (3B activos) | SIN FILTROS/INHIBICIONES. 190K ctx con KV en RAM (--no-kv-offload), ~12GB VRAM + ~14GB RAM. Para contextos ultra-largos. Va por gateway /v1.",
      "wan-2.2-t2v": "🆕 NUEVO Wan 2.2 T2V-A14B | MoE 14B (A14B) | Video T2V hasta 1080p, 30s, audio nativo. Corre via ComfyUI (sdxl service). ~28GB. Pesos en /media/.../Modelos/Wan2.2-T2V-A14B.",
+      "flux-schnell": "🆕 NUEVO FLUX.1-schnell Q4_K_S | 6.4GB GGUF | Imagen T2I 4-8 pasos (~2-3 min). Texto nítido, mejor que Qwen-Image. Via ComfyUI (sdxl :8188). Modelo: flux1-schnell-Q4_K_S.gguf.",
    }
 
 
@@ -573,6 +635,12 @@ def submit():
             return jsonify({"error": f"foto: {bg_err}"}), 400
         if bg:
             payload["photo"] = bg
+    # Para flux y image, pasar el modelo específico al worker
+    if model == "flux":
+        payload["model"] = "flux-schnell"
+    elif model == "image":
+        # image usa qwen-image por defecto, pero se puede sobrescribir si se pasa model explícito
+        pass
     if model == "image":
         ov_raw = request.form.get("overlays") or ""
         if ov_raw.strip():

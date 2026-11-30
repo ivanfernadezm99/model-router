@@ -85,6 +85,9 @@ class ImageJobRequest(BaseModel):
     # foto base opcional (data-url o jpg/png/webp): se usa como fondo tal cual
     # + overlays encima. Sin edición por difusión (no es fiable para texto).
     photo: str | None = None
+    # modelo opcional para generación de imagen (qwen-image, flux-schnell, etc.)
+    # Si no se especifica, usa el mapeo por defecto del kind.
+    model: str | None = None
 
 IMAGE_PRESETS = {
     "draft": {"width": 512, "height": 512, "steps": 20, "cfg": 5},
@@ -149,6 +152,8 @@ async def enqueue_image_job(req: ImageJobRequest) -> Dict[str, Any]:
     h = req.height or preset["height"]
     s = req.steps or preset["steps"]
     payload = {"prompt": req.prompt, "quality": q, "width": w, "height": h, "steps": s, "cfg": preset["cfg"]}
+    if req.model:
+        payload["model"] = req.model
     if req.overlays:
         clean = []
         for o in req.overlays:
