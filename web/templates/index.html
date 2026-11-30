@@ -74,11 +74,12 @@
   <div class="card">
     <h2>1. Elegí el modelo para el job</h2>
 <select id="model">
-       <option value="vision">🔮 vision — Describe imágenes en markdown (Qwen2.5-VL-7B :8083)</option>
+       <option value="vision">🔮 vision — Describe imágenes en markdown (Qwen3.8-27B ABLITERATED + mmproj todo en GPU :8083)</option>
        <option value="video">🎥 video — Texto → Video (Wan T2V :8189)</option>
        <option value="i2v">🖼️ i2v — Foto → Video animado (Wan I2V :8191)</option>
        <option value="avatar">👤 avatar — Foto + audio → vos hablando (EchoMimicV2 :8192)</option>
        <option value="image">🆕 NUEVO image — FOTO FIJA publicitaria con texto (Qwen-Image 20B :8188). Genera UNA imagen (ej: aviso con precios). NO es video: video/i2v/avatar generan VIDEO con movimiento.</option>
+       <option value="flux">🆕 NUEVO flux — FLUX.1-schnell 4-8 pasos (~2-3 min). Texto nítido, mejor adherencia. Via ComfyUI :8188.</option>
      </select>
     <div id="modelDesc" class="small"></div>
   </div>
@@ -149,11 +150,12 @@
 
   <script>
 var DESCS = {
-       vision: "🔮 Visión — Qwen2.5-VL-7B-Instruct Q4_K_M. Describe imágenes, screenshots, diagrams en markdown. Adjuntá una imagen y pedí la descripción.",
+       vision: "🔮 Visión — Qwen3.8-27B-ABLITERATED Q4_K_M + mmproj F16, TODO en GPU (pesos + visor + KV). 64K ctx (sobra para imágenes), ~21GB VRAM, imagen ~7s a ~33 tok/s. Adjuntá una imagen y pedí la descripción. Para texto largo cargá la variante `qwen3-27b-abliterated-200k`.",
        video: "Crea un video desde cero a partir de texto. Sin archivo: solo prompt. Ideal para escenas o fondos.",
        i2v: "Anima tu foto o video: paneo / zoom cinematográfico con tu prompt. ⚠️ REQUIERE imagen o video base.",
        avatar: "Te hace hablar: adjuntá tu foto y un audio con tu voz + el texto. ⚠️ REQUIERE foto + audio.",
-       image: "🆕 NUEVO Qwen-Image 20B: genera 1 FOTO publicitaria con texto. Solo prompt + calidad."
+       image: "🆕 NUEVO Qwen-Image 20B: genera 1 FOTO publicitaria con texto. Solo prompt + calidad.",
+       flux: "🆕 NUEVO FLUX.1-schnell: genera 1 FOTO en 4-8 pasos (~2-3 min). Texto nítido, mejor adherencia. Solo prompt + calidad."
      };
      // Requisitos por modelo — habilita/deshabilita inputs y valida antes de enviar
      var MODEL_REQS = {
@@ -161,14 +163,15 @@ var DESCS = {
        video:  { needImage:false, needAudio:false, needQuality:false, hint:"Solo prompt, sin archivos." },
        i2v:    { needImage:true,  needAudio:false, needQuality:false, hint:"Requiere imagen/video base + prompt." },
        avatar: { needImage:true,  needAudio:true,  needQuality:false, hint:"Requiere foto + audio + prompt." },
-       image:  { needImage:false, needAudio:false, needQuality:true,  hint:"🆕 NUEVO: genera 1 FOTO con texto (avisos, promos). Con foto adjunta la usa de fondo + textos (instantáneo, sin IA). Sin foto la genera (~13 min). No es video." }
+       image:  { needImage:false, needAudio:false, needQuality:true,  hint:"🆕 NUEVO: genera 1 FOTO con texto (avisos, promos). Con foto adjunta la usa de fondo + textos (instantáneo, sin IA). Sin foto la genera (~13 min). No es video." },
+       flux:   { needImage:false, needAudio:false, needQuality:true,  hint:"🆕 NUEVO: FLUX.1-schnell genera 1 FOTO en 4-8 pasos (~2-3 min). Texto nítido, mejor adherencia. Solo prompt + calidad." }
      };
     var modelEl = document.getElementById('model');
     var descEl = document.getElementById('modelDesc');
     // única verdad del frente: qué modelo está cargado (sección 0 + /api/health).
     // La sección 1 (job) se habilita solo si su modelo coincide con este.
     var loadedModel = null;
-    var JOB_MODEL = { vision: 'vision-7b', video: 'wan-14b', i2v: 'wan-i2v-14b', avatar: 'echomimic-v2', image: 'qwen-image' };
+    var JOB_MODEL = { vision: 'vision-qwen3-27b-abliterated', video: 'wan-14b', i2v: 'wan-i2v-14b', avatar: 'echomimic-v2', image: 'qwen-image', flux: 'flux-schnell' };
     var descEl = document.getElementById('modelDesc');
     var imageWrap = document.getElementById('imageWrap');
     var audioWrap = document.getElementById('audioWrap');
@@ -524,7 +527,8 @@ function getExpectedLoadTime(name) {
        if (name.includes('14b-150k')) return 70;
        if (name.includes('14b-190k')) return 90;
        if (name.includes('250k')) return 100;
-       if (name.includes('vision')) return 20;
+       if (name.includes('27b-abliterated')) return 150;
+        if (name.includes('vision')) return 20;
        return 90;
      }
     function stopSwitchPolling() {
@@ -596,7 +600,9 @@ function qualityScore(name, ctx) {
        if (name.includes('14b-190k')) return 2.5;
        if (name.includes('250k')) return 2.0;
        if (name.includes('q5-65k')) return 2.0;
-       if (name.includes('vision')) return 4.0;
+       if (name.includes('27b-abliterated')) return 4.7;
+        if (name.includes('vision')) return 4.0;
+        if (name === 'xtts') return 4.5;
        return 2.5;
      }
       function qualityTag(name, ctx) {
@@ -614,7 +620,10 @@ function qualityScore(name, ctx) {
         else if (name.includes('14b-190k')) base = '⚠️ Qwen3/Qwen2.5-14B-Q4_K_M.gguf | DENSO 14B pérdida';
         else if (name.includes('250k')) base = '🐢 Qwen2.5-Coder-14B-Q4_K_M.gguf | DENSO 14B RAM lento';
         else if (name.includes('q5-65k')) base = 'Q5 corto';
-        else if (name.includes('vision')) base = '🔮 Qwen2.5-VL-7B-q4_k_m.gguf | DENSO 7B visión';
+        else if (name.includes('200k')) base = '🚀🆕 Qwen3.8-27B-ABLITERATED-Q4_K_M.gguf | DENSO 27B texto 200K KV-en-GPU';
+         else if (name.includes('27b-abliterated')) base = '🔮 Qwen3.8-27B-ABLITERATED-Q4_K_M.gguf | DENSO 27B + mmproj visión 64K';
+         else if (name === 'xtts') base = '🎙️ XTTS-v2 clonación de voz (Gradio :7860, bajo demanda)';
+         else if (name.includes('vision')) base = '🔮 Qwen2.5-VL-7B-q4_k_m.gguf | DENSO 7B visión';
        else base = '';
        return s.toFixed(1) + '/5 ' + base;
      }
@@ -633,7 +642,7 @@ function qualityScore(name, ctx) {
         var fallback = d.default_model || saved || null;
         // sort: 30B Q4 primero (100/150/190), luego Q5, luego 14B
 MODELS_CACHE.sort(function(a,b){
-            var order = ['qwen3-27b-flagship','qwen3-coder-30b-abliterated','qwen3-coder-30b-abliterated-190k-ram','coder-30b-a3b','coder-30b-128k','coder-30b-150k','coder-30b-190k','coder-14b-100k','coder-14b-150k','coder-14b-190k','coder-14b-250k-ram','coder-q5-65k','wan-2.2-t2v','wan-14b','wan-i2v-14b','sdxl','qwen-image','echomimic-v2','nimble-9b-decision'];
+            var order = ['qwen3-27b-abliterated-200k','vision-qwen3-27b-abliterated','qwen3-27b-flagship','qwen3-coder-30b-abliterated','qwen3-coder-30b-abliterated-190k-ram','coder-30b-a3b','coder-30b-128k','coder-30b-150k','coder-30b-190k','coder-14b-100k','coder-14b-150k','coder-14b-190k','coder-14b-250k-ram','coder-q5-65k','wan-2.2-t2v','wan-14b','wan-i2v-14b','sdxl','qwen-image','echomimic-v2','nimble-9b-decision','xtts'];
            var ia = order.indexOf(a.name); var ib = order.indexOf(b.name);
            if (ia === -1) ia = 99; if (ib === -1) ib = 99;
            return ia - ib;
@@ -644,7 +653,7 @@ MODELS_CACHE.sort(function(a,b){
           var q = qualityTag(m.name, m.ctx);
           var score = qualityScore(m.name, m.ctx);
           var stars = '★'.repeat(Math.round(score)) + '☆'.repeat(5 - Math.round(score));
-          var isNew = (m.name === 'qwen3-27b-flagship' || m.name === 'qwen3-coder-30b-abliterated' || m.name === 'qwen3-coder-30b-abliterated-190k-ram' || m.name === 'wan-2.2-t2v');
+          var isNew = (m.name === 'qwen3-27b-abliterated-200k' || m.name === 'vision-qwen3-27b-abliterated' || m.name === 'qwen3-27b-flagship' || m.name === 'qwen3-coder-30b-abliterated' || m.name === 'qwen3-coder-30b-abliterated-190k-ram' || m.name === 'wan-2.2-t2v');
           o.textContent = (m.active ? '● ' : '○ ') + (isNew ? '🆕 NUEVO — ' : '') + m.name + ' — ' + fmtCtxShort(m.ctx) + ' ctx — ' + fmtGB(m.vram_mb || 0) + 'GB — ' + q + ' ' + stars + (m.active ? ' [ACTIVO]' : '') + (m.name === d.default_model ? ' ★ default' : '');
           if (m.active) o.selected = true;
           else if (!hasActive && fallback && m.name === fallback) o.selected = true;

@@ -52,6 +52,86 @@ models:
     - '8082'
     - --alias
     - local-template
+  # Variante VISIÓN del Qwen3.8-27B-ABLITERATED: mmproj + KV en GPU (64K basta
+  # para imágenes: una imagen son ~700-2000 tokens). El contexto largo (200K)
+  # vive en la variante texto, que no lleva proyector. Sin --no-kv-offload.
+  vision-qwen3-27b-abliterated:
+    service: llama-vision-qwen3-27b-abliterated.service
+    port: 8083
+    health_endpoint: /health
+    vram_mb: 19500
+    args:
+    - --model
+    - /home/servidor/Modelos/Qwen3.8-27B-ABLITERATED-Q4_K_M.gguf
+    - --mmproj
+    - /home/servidor/Modelos/mmproj-Qwen3.8-27B-ABLITERATED-F16.gguf
+    - -c
+    - '65536'
+    - -np
+    - '1'
+    - -ngl
+    - '99'
+    - -fa
+    - 'on'
+    - -ctk
+    - q4_0
+    - -ctv
+    - q4_0
+    - -b
+    - '2048'
+    - -ub
+    - '512'
+    - --jinja
+    - --host
+    - 127.0.0.1
+    - --port
+    - '8083'
+    - --alias
+    - vision-qwen3-27b-abliterated
+  # Variante TEXTO del mismo GGUF denso: sin mmproj → el KV cache cabe en GPU
+  # con 200K de contexto y la generación va rápida (~37 tok/s medidos).
+  # El gateway hace passthrough de `code` a este modelo mientras esté activo.
+  qwen3-27b-abliterated-200k:
+    service: llama-code-qwen3-27b-abliterated-200k.service
+    port: 8082
+    health_endpoint: /health
+    vram_mb: 21500
+    args:
+    - --model
+    - /home/servidor/Modelos/Qwen3.8-27B-ABLITERATED-Q4_K_M.gguf
+    - -c
+    - '200000'
+    - -np
+    - '1'
+    - -ngl
+    - '99'
+    - -fa
+    - 'on'
+    - -ctk
+    - q4_0
+    - -ctv
+    - q4_0
+    - -b
+    - '2048'
+    - -ub
+    - '512'
+    - --jinja
+    - --host
+    - 127.0.0.1
+    - --port
+    - '8082'
+    - --alias
+    - local-template
+  # XTTS-v2 (clonación de voz) bajo demanda: antes era un servicio de sistema
+  # permanente con ~2GB de VRAM reservados 24/7. Ahora es unit de usuario y el
+  # router lo carga solo cuando se elige en el combo "Modelo activo". Gradio
+  # sirve la UI en :7860; no expone /health, pero / responde 200 al estar listo.
+  xtts:
+    service: xtts.service
+    port: 7860
+    health_endpoint: /
+    vram_mb: 2500
+    args: []
   coder-14b-100k:
     service: llama-code-q4.service
     port: 8082

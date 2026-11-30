@@ -223,7 +223,12 @@ async def v1_proxy(path: str, request: Request):
     # for code task: a vision model serves text chat too (llama-server VL).
     # Sin esto, con vision-7b activo cada chat de opencode caía en 409/502
     # aunque el modelo puede responder (verificado 2026-10-06 en :8083).
-    if task == "code" and orchestrator.active_model and orchestrator.active_model.startswith("vision"):
+    # La variante texto del 27B abliterated también atiende `code` mientras
+    # esté cargada: switchearla al coder-30b tiraría el KV de 200K por nada.
+    if task == "code" and orchestrator.active_model and (
+        orchestrator.active_model.startswith("vision")
+        or orchestrator.active_model.startswith("qwen3-27b-abliterated")
+    ):
         try:
             active_spec = registry.resolve(orchestrator.active_model)
             active_port = int(active_spec["port"])

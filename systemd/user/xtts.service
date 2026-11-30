@@ -1,0 +1,15 @@
+[Unit]
+Description=XTTS-v2 Gradio UI (bajo demanda, lo gestiona model-router)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/xtts
+ExecStart=/opt/xtts/start.sh
+Restart=on-failure
+RestartSec=10
+Environment=PYTHONUNBUFFERED=1
+Environment=COQUI_TOS_AGREED=1
+
+[Install]
+WantedBy=default.target

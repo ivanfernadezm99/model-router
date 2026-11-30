@@ -68,3 +68,37 @@ def test_ssrf():
         validate_health("/evil", 8082)
     validate_health("/health", 8082)
     validate_health("/system_stats", 8188)
+
+
+def test_vision_qwen3_27b_abliterated_registered():
+    """Variante visión: 8083, mmproj en GPU y contexto corto (todo en GPU)."""
+    r = Registry("config.yaml").load()
+    spec = r.resolve("vision-qwen3-27b-abliterated")
+    assert spec["port"] == 8083
+    args = spec["args"]
+    assert "--mmproj" in args
+    assert args[args.index("--mmproj") + 1].endswith("mmproj-Qwen3.8-27B-ABLITERATED-F16.gguf")
+    assert "--no-kv-offload" not in args
+    assert int(args[args.index("-c") + 1]) < 200000
+
+
+def test_text_variant_has_200k_and_no_mmproj():
+    """Variante texto: 200K con KV en GPU, sin proyector de visión."""
+    r = Registry("config.yaml").load()
+    args = r.resolve("qwen3-27b-abliterated-200k")["args"]
+    assert "--mmproj" not in args
+    assert "--no-kv-offload" not in args
+    assert int(args[args.index("-c") + 1]) >= 200000
+
+
+def test_xtts_is_on_demand_registry_entry():
+    """XTTS deja de ser permanente: entra al registry y su health es permitido."""
+    from src.common.validation import validate_health
+
+    r = Registry("config.yaml").load()
+    spec = r.resolve("xtts")
+    assert spec["service"] == "xtts.service"
+    assert spec["port"] == 7860
+    assert spec["health_endpoint"] == "/"
+    assert spec["args"] == []
+    validate_health(spec["health_endpoint"], spec["port"])

@@ -1,0 +1,13 @@
+[Unit]
+Description=Llama Qwen3.8-27B ABLITERATED vision Q4_K_M 64K (RTX 3090, mmproj + KV en GPU)
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/home/servidor/llama.cpp/build/bin/llama-server -m /home/servidor/Modelos/Qwen3.8-27B-ABLITERATED-Q4_K_M.gguf --mmproj /home/servidor/Modelos/mmproj-Qwen3.8-27B-ABLITERATED-F16.gguf -ngl 99 -c 65536 -np 1 -fa on -ctk q4_0 -ctv q4_0 -b 2048 -ub 512 --jinja --host 127.0.0.1 --port 8083 --alias vision-qwen3-27b-abliterated
+Restart=always
+RestartSec=5
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=default.target

@@ -9,15 +9,21 @@
 - Wan 2.2-T2V-A14B → `/media/servidor/c20e6e14.../Modelos/Wan2.2-T2V-A14B/` (completo)
 - Qwen3-Coder-30B-A3B abliterated Q4_K_M (uncensored) → `/home/servidor/Modelos/Huihui-Qwen3-Coder-30B-A3B-Instruct-abliterated.i1-Q4_K_M.gguf` (18 GB)
 
-## Modelos disponibles en config.yaml (14, todos con archivos existentes)
-- nimble-9b-decision, qwen3-27b-flagship, coder-14b-100k/150k/190k/250k-ram
+## Modelos disponibles en config.yaml (15, todos con archivos existentes)
+- nimble-9b-decision, qwen3-27b-flagship, qwen3-27b-abliterated-200k (🚀 texto denso, 200K KV en GPU), vision-qwen3-27b-abliterated (🔮 mmproj + KV en GPU, 64K), coder-14b-100k/150k/190k/250k-ram
 - wan-14b, wan-i2v-14b, echomimic-v2, sdxl, qwen-image
 - qwen3-coder-30b-abliterated (100K, VRAM)
 - qwen3-coder-30b-abliterated-190k-ram (190K, RAM offload)
 - wan-2.2-t2v (via ComfyUI)
 
 ## Modelos eliminados (archivos faltantes)
-qwen3-27b-xl, coder-30b-a3b/128k/150k/190k, qwen3-14b-190k, coder-q5-65k, vision-7b
+qwen3-27b-xl, coder-30b-a3b/128k/150k/190k, qwen3-14b-190k, coder-q5-65k (y vision-7b, reemplazado el 2026-11-30 por `vision-qwen3-27b-abliterated`)
+
+## XTTS bajo demanda (2026-11-30)
+- Antes: `xtts.service` era un servicio de **sistema** permanente (`/opt/xtts/start.sh`, Gradio :7860) con XTTS-v2 cargado en CUDA desde el arranque → ~2094 MiB de VRAM ocupados 24/7.
+- Ahora: unidad de **usuario** `xtts.service` + entrada `xtts` en `config.yaml` (puerto 7860, health `/` — Gradio no expone `/health`). Se carga solo cuando se elige en el combo "Modelo activo" y el router lo para al switchear a otro modelo.
+- XTTS es clonación de voz zero-shot: requiere 6+ s de audio de referencia. La generación se hace en la UI Gradio `http://localhost:7860`; el router solo gestiona el ciclo de vida, no expone un job de TTS.
+- Nota: `127.0.0.1:7860/` agregado al allowlist de `src/common/validation.py`. `args: []` → el switch no aplica el chequeo de n_ctx por `/props`.
 
 ## Servicios deshabilitados
 llama-code-30b-*, llama-vision-7b, llama-code-qwen3-14b-190k, llama-code-qwen3-27b-xl, wan-video, wan-i2v, echomimic

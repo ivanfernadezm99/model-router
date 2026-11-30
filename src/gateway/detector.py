@@ -9,7 +9,7 @@ ALLOWED = {"code", "vision", "image", "video", "i2v", "avatar"}
 # task -> registry model key
 TASK_TO_MODEL = {
     "code": "qwen3-coder-30b-abliterated",
-    "vision": "vision-7b",
+    "vision": "vision-qwen3-27b-abliterated",
     "image": "sdxl",
     "video": "wan-14b",
     "i2v": "wan-i2v-14b",
