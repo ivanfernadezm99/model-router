@@ -304,4 +304,6 @@ def test_auto_switch_disabled_starts_code_when_no_active(monkeypatch):
     finally:
         app_mod.orchestrator.active_model = previous
     assert r.status_code == 200
-    mocked_switch.assert_awaited_once_with("qwen3-coder-30b-abliterated")
+    # The combined text+vision model serves code too, so an idle-triggered
+    # start must bring it back instead of loading the text-only coder-30b.
+    mocked_switch.assert_awaited_once_with("qwen3-27b-abliterated-256k")

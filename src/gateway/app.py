@@ -32,6 +32,11 @@ logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 logger.setLevel(logging.INFO)
 
+# After the idle reaper unloads a model, the next `code` request must start the
+# combined text+vision model, not the text-only coder-30b: the same process
+# serves both, so the user never gets switched away from vision by an idle gap.
+IDLE_START_MODEL = "qwen3-27b-abliterated-256k"
+
 # Optional API key for /v1/* — short, validates if present; absent = allowed
 import os as _os
 GATEWAY_API_KEY = _os.environ.get("GATEWAY_API_KEY", "").strip()
@@ -280,12 +285,12 @@ async def v1_proxy(path: str, request: Request):
                     return resp
             except Exception:
                 pass
-        # No model loaded + code: start the designated code backend on demand.
-        # Nothing is being torn down, so this is a start, not a swap; the
-        # manual-selection policy stays intact for every other case. Falling
-        # through reaches the normal exclusive start path below.
+        # No model loaded + code: start the combined text+vision backend on
+        # demand. Nothing is being torn down, so this is a start, not a swap;
+        # the manual-selection policy stays intact for every other case.
+        # Falling through reaches the normal exclusive start path below.
         if task == "code" and orchestrator.active_model is None:
-            pass
+            target_model = IDLE_START_MODEL
         else:
             latency_ms = int((time.monotonic() - start) * 1000)
             units_up = await active_unit_names(registry)
@@ -294,6 +299,8 @@ async def v1_proxy(path: str, request: Request):
             if units_up:
                 detail += f" (systemd tiene arriba: {', '.join(units_up)} — probá de nuevo, el health tardó en responder)"
             return JSONResponse({"error": f"auto-switch disabled: {detail}", "target": target_model, "units_up": units_up}, status_code=409)
+    if task == "code" and orchestrator.active_model is None:
+        target_model = IDLE_START_MODEL
     queue.set_swapping(target_model)
     try:
         ok = await orchestrator.switch_to(target_model)
