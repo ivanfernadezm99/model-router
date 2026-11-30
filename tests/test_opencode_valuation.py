@@ -26,9 +26,10 @@ def test_combo_quality_tag_ranks_30b_first_and_relegates_14b():
     # 14B is present but explicitly demoted, not branded
     assert "🥉 Qwen2.5-Coder-14B-Q4_K_M.gguf | DENSO 14B — ex-puesto 1, relegado" in html
     assert "✅ 14B estable 🤖 OPENCODE" not in html
-    # qualityScore para 30b sigue siendo 5.0
+    # qualityScore para 30b sigue siendo 5.0; el id retirado coder-30b-a3b
+    # ya no debe tener rama propia (test_front_model_names lo verifica).
     assert "if (name.includes('30b-q5')) return 5.0" in html
-    assert "if (name === 'coder-30b-a3b') return 5.0" in html
+    assert "if (name === 'coder-30b-a3b') return 5.0" not in html
 
 
 def test_combo_stars_rendered():
