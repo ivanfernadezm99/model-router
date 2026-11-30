@@ -82,13 +82,13 @@ def test_vision_qwen3_27b_abliterated_registered():
     assert int(args[args.index("-c") + 1]) < 200000
 
 
-def test_text_variant_has_200k_and_no_mmproj():
-    """Variante texto: 200K con KV en GPU, sin proyector de visión."""
+def test_text_variant_has_native_256k_and_no_mmproj():
+    """Variante texto: 256K nativo con KV en GPU, sin proyector de visión."""
     r = Registry("config.yaml").load()
-    args = r.resolve("qwen3-27b-abliterated-200k")["args"]
+    args = r.resolve("qwen3-27b-abliterated-256k")["args"]
     assert "--mmproj" not in args
     assert "--no-kv-offload" not in args
-    assert int(args[args.index("-c") + 1]) >= 200000
+    assert int(args[args.index("-c") + 1]) == 262144
 
 
 def test_xtts_is_on_demand_registry_entry():

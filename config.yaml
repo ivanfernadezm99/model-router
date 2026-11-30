@@ -53,7 +53,7 @@ models:
     - --alias
     - local-template
   # Variante VISIÓN del Qwen3.8-27B-ABLITERATED: mmproj + KV en GPU (64K basta
-  # para imágenes: una imagen son ~700-2000 tokens). El contexto largo (200K)
+  # para imágenes: una imagen son ~700-2000 tokens). El contexto largo (256K)
   # vive en la variante texto, que no lleva proyector. Sin --no-kv-offload.
   vision-qwen3-27b-abliterated:
     service: llama-vision-qwen3-27b-abliterated.service
@@ -89,18 +89,20 @@ models:
     - --alias
     - vision-qwen3-27b-abliterated
   # Variante TEXTO del mismo GGUF denso: sin mmproj → el KV cache cabe en GPU
-  # con 200K de contexto y la generación va rápida (~37 tok/s medidos).
+  # con el contexto NATIVO completo (qwen35.context_length=262144, sin YaRN) y
+  # la generación va rápida (~33,6 tok/s medidos), 22466 MiB de 24576. Nombre bien distintivo en
+  # el combo para no confundirlo con la variante visión ni con el flagship UD.
   # El gateway hace passthrough de `code` a este modelo mientras esté activo.
-  qwen3-27b-abliterated-200k:
-    service: llama-code-qwen3-27b-abliterated-200k.service
+  qwen3-27b-abliterated-256k:
+    service: llama-code-qwen3-27b-abliterated-256k.service
     port: 8082
     health_endpoint: /health
-    vram_mb: 21500
+    vram_mb: 22500
     args:
     - --model
     - /home/servidor/Modelos/Qwen3.8-27B-ABLITERATED-Q4_K_M.gguf
     - -c
-    - '200000'
+    - '262144'
     - -np
     - '1'
     - -ngl

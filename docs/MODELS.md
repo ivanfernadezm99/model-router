@@ -9,7 +9,7 @@
 | 🥉 **PUESTO 3** | `coder-14b-100k` — Qwen2.5-Coder-14B-Instruct Q4_K_M | 14 GB | 100K (yarn 32k→100k) | **Relegado** — Ex-puesto 1 hasta 2026-09-18 |
 | — | `coder-30b-150k` | 18 GB | 150K | Intermedio Qwen3 MoE |
 | — | `coder-q5-65k` | 18 GB | 65K | Legacy |
-| 🚀🆕 **TEXTO 200K** | `qwen3-27b-abliterated-200k` — Qwen3.8-27B-ABLITERATED Q4_K_M | 23173 MiB | **200K** KV en GPU | 34 tok/s medidos, denso uncensored, passthrough de `code` |
+| 🚀🆕 **TEXTO 256K** | `qwen3-27b-abliterated-256k` — Qwen3.8-27B-ABLITERATED Q4_K_M | 22466 MiB | **256K nativo** KV en GPU | 33,6 tok/s medidos, denso uncensored, passthrough de `code` |
 | 🔮🆕 **VISIÓN** | `vision-qwen3-27b-abliterated` — mismo GGUF + mmproj F16 | 21285 MiB | 64K KV en GPU | imagen 6.7 s, 33 tok/s, reemplaza al viejo `vision-7b` |
 
 ## Detalle PUESTO 1 — Qwen3-Coder-30B-A3B Q4 100K
@@ -68,12 +68,12 @@ journalctl --user -u model-router-gateway.service -o cat | grep sampler_patch
 
 - **Modelo:** `/home/servidor/Modelos/Qwen3.8-27B-ABLITERATED-Q4_K_M.gguf` (15.65 GiB, qwen35, tags `dense`/`vision-language`) + `/home/servidor/Modelos/mmproj-Qwen3.8-27B-ABLITERATED-F16.gguf` (0.86 GiB, `clip.projector_type=qwen3vl_merger`).
 - **Dos variantes del mismo GGUF (decisión del usuario 2026-11-30):** en 24 GB con ~3 GB ya ocupados por XTTS/Hermes/Xorg no caben simultáneamente pesos (15.6 GB) + mmproj (0.9 GB) + KV 200K (3.5 GB) + buffers (1.4 GB). Medido: KV en RAM da 200K pero solo 4,2 tok/s de texto; mmproj en RAM da 37 tok/s pero 114 s por imagen. Para tener **velocidad y contexto** se separa en dos servicios (el router ya es exclusivo: solo uno corre a la vez, se switchea entre ellos).
-- **`qwen3-27b-abliterated-200k` (TEXTO):** sin mmproj, `-c 200000` con KV en GPU → medido **34,3 tok/s** (prefill 540 tok/s), 23173 MiB, `/props n_ctx=200192`. El gateway hace passthrough de tareas `code` mientras esté activo, para que no lo baje al coder-30b. Es la variante "densa" de contexto largo.
+- **`qwen3-27b-abliterated-256k` (TEXTO — el modelo grande del combo):** sin mmproj, `-c 262144` (contexto nativo del GGUF, sin YaRN) con KV en GPU → medido **33,6 tok/s** (prefill 442 tok/s), **22466 MiB** de 24576 (91%), `/props n_ctx=262144`. Probado con un prompt de 21024 tokens: 18,1 s, sin OOM y VRAM estable. El gateway hace passthrough de tareas `code` mientras esté activo, para que no lo baje al coder-30b.
 - **`vision-qwen3-27b-abliterated` (VISIÓN):** mmproj + KV en GPU, `-c 65536` (una imagen son ~700-2000 tokens, sobra), sin `--no-kv-offload` → medido **6,7 s por imagen** (antes 28 s con KV en RAM), 33 tok/s, 21285 MiB. El prefijo `vision-` mantiene el passthrough de chat de texto del gateway.
-- **Por qué no 256K:** el GGUF declara `qwen35.context_length=262144` (nativo, sin YaRN), pero con proyector en GPU `clip_init` muere con `GGML_ASSERT(buffer)` al pedir 927 MB contiguos. 200K es el tope de la variante texto; la de visión usa 64K a propósito.
+- **Por qué la visión se queda en 64K:** el GGUF declara `qwen35.context_length=262144` y la variante texto **sí usa los 256K completos** (verificado). En cambio, 256K **con el proyector en GPU** no cabe: `clip_init` muere con `GGML_ASSERT(buffer)` al pedir 927 MB contiguos (medido el 2026-11-30). La visión usa 64K a propósito: una imagen son ~700-2000 tokens.
 - **Pruebas de calidad (2026-11-30):** (1) imagen sintética con texto "HOLA VISION 27B" + círculo/cuadrado/triángulo → `Texto: "HOLA VISION 278" / Figuras: círculo, cuadrado, triángulo` (formas y colores OK; la B se confundió con 8 en tipografía chica). (2) foto real de 3 personas en un bar con comida → descripción correcta y detallada, leyó "Heineken" en los carteles. Veredicto: buena para descripción/lectura de escenas; OCR de tipografía decorativa chica es su punto débil. Sumar `--image-min-tokens 1024` si hace falta más firmeza en OCR.
 - **Ojo con `max_tokens`:** el template embebido genera `reasoning_content` antes de `content` (~400 tokens incluso en respuestas cortas). Clientes que manden `max_tokens: 100/300` reciben `content` vacío; dejar el parámetro sin setear o poner >= 800.
-- **Servicios:** `llama-code-qwen3-27b-abliterated-200k.service` (:8082, alias `local-template`) y `llama-vision-qwen3-27b-abliterated.service` (:8083, alias `vision-qwen3-27b-abliterated`). Template Jinja embebido en el GGUF.
+- **Servicios:** `llama-code-qwen3-27b-abliterated-256k.service` (:8082, alias `local-template`) y `llama-vision-qwen3-27b-abliterated.service` (:8083, alias `vision-qwen3-27b-abliterated`). Template Jinja embebido en el GGUF.
 - **Router:** task `vision` / `X-Model-Hint: vision` → gateway :8000 → :8083; la variante texto atiende `code` por passthrough en :8082.
 - **Nota:** el viejo `vision-7b` (Qwen2.5-VL-7B) quedó sin archivos y fuera del registry; ver abajo el registro histórico.
 
