@@ -158,8 +158,11 @@ curl -s http://127.0.0.1:8000/v1/chat/completions -H "Content-Type: application/
 | **coder-14b-100k** 🥈 | 14000 MB | 8082 | `Qwen2.5-Coder-14B Q4 — -c 100000 --rope-scaling yarn --yarn-orig-ctx 32768 -ctk q4_0 -ctv q4_0 --jinja --flash-attn` | **PUESTO 2** — Ex-puesto 1 hasta 2026-09-18, frágil MCP, loops con sampler fixed via gateway |
 | coder-30b-150k | 18000 MB | 8082 | `Qwen3-30B-A3B — -c 150000 --rope-scaling yarn --no-kv-offload` | Opcional contexto largo |
 | coder-q5-65k | 18000 MB | 8082 | `-np 1 -c 65536` | Legacy |
+| **qwen3-27b-abliterated-256k** 🔮🚀 | 23200 MB | 8082 | `Qwen3.8-27B-ABLITERATED Q4_K_M — --mmproj mmproj-Qwen3.8-27B-ABLITERATED-F16.gguf -c 262144 -ctk q4_0 -ctv q4_0 --jinja` | **TEXTO + VISIÓN en un solo proceso** |
 | sdxl | 6500 MB | 8188 | `--listen 127.0.0.1 --port 8188` | Imagen |
 | wan-14b | 20000 MB (pico 23900) | 8189 | `Wan2.1-T2V-14B, t5_cpu=True, offload, PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` | Video |
+
+> **TEXTO + VISIÓN JUNTOS (2026-11-30):** al elegir `qwen3-27b-abliterated-256k` en el combo se carga **un solo `llama-server`** con el GGUF `Qwen3.8-27B-ABLITERATED-Q4_K_M.gguf` **y** su mmproj F16, KV en GPU y `-c 262144` (contexto nativo, sin YaRN). No hay dos procesos ni switch entre texto e imagen: `code` y `vision` rutean al mismo :8082. Medido: 23646/24576 MiB, `n_ctx=262144`, ~33-38 tok/s de texto y ~4-5 s por imagen (incluidas imágenes enviadas por Hermes sin `X-Model-Hint`). Si se carga XTTS u otro modelo, el router baja este por la política de VRAM exclusiva; al volver a elegirlo se recargan pesos y proyector juntos.
 
 Guard fail-closed: `nvidia-smi` garbage/`N/A`/returncode!=0 → `None` → bloquea `can_start`. Idle <2 GB verificado tras cada `stop` y por `IdleReaper`.
 
