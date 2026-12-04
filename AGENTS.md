@@ -98,6 +98,10 @@ Fuente: Engram #4615 y #4616. Confirmados por el usuario.
   (Flask cachea la template en memoria; si no, el navegador ve la versión vieja).
 - Paginado: 20 por página, búsqueda en servidor, selección persistida en
   `sessionStorage` (`gallerySelected`) para borrar entre páginas.
+- "Borrar seleccionados" envía **toda** la selección persistida (no solo las
+  casillas de la página visible) y recarga para podar contra `ALL_NAMES`, la
+  lista completa de la galería que el servidor manda en cada render. Si la
+  selección tuviera nombres ya inexistentes, se descartan solos al cargar.
 - Orden: hoja de contacto al frente y el resto por **fecha de modificación
   descendente** (lo nuevo aparece en la página 1).
 

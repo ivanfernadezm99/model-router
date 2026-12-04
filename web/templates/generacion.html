@@ -190,14 +190,25 @@ function redirectToPOSLogin() {
 }
 
 // La selección se guarda por nombre en sessionStorage para que sobreviva
-// al cambio de página (el paginado recarga el documento).
+// al cambio de página (el paginado recarga el documento) y para poder borrar
+// lo tildado en CUALQUIER página, no solo en la que se ve ahora.
+// ALL_NAMES es la galería completa al renderizar: sirve para descartar nombres
+// viejos (archivos ya borrados) que dejarían el contador mintiendo.
 const SEL_KEY = 'gallerySelected';
+const ALL_NAMES = new Set({{ all_names|tojson }});
 function getSelectedNames() {
   try { return JSON.parse(sessionStorage.getItem(SEL_KEY) || '[]'); }
   catch (_) { return []; }
 }
 function saveSelectedNames(names) {
   try { sessionStorage.setItem(SEL_KEY, JSON.stringify(names)); } catch (_) {}
+}
+
+// Descarta de la selección guardada los nombres que ya no existen en disco.
+function pruneGallerySelection() {
+  const stored = getSelectedNames();
+  const alive = stored.filter(n => ALL_NAMES.has(n));
+  if (alive.length !== stored.length) saveSelectedNames(alive);
 }
 
 function getSelected() {
@@ -251,9 +262,13 @@ function toggleSelectAll() {
 }
 
 async function deleteSelected() {
-  const items = getSelected();
-  if (!items.length) { alert('Seleccioná al menos una pieza.'); return; }
-  const names = items.map(i => i.name);
+  // Se borra TODO lo seleccionado: lo tildado en esta página y lo conservado
+  // de otras páginas. Antes solo se enviaba lo visible y lo de otras páginas
+  // quedaba en disco aunque el contador lo mostrara como seleccionado.
+  const visibles = getSelected().map(i => i.name);
+  const guardados = getSelectedNames().filter(n => ALL_NAMES.has(n));
+  const names = Array.from(new Set([...guardados, ...visibles]));
+  if (!names.length) { alert('Seleccioná al menos una pieza.'); return; }
   const detalle = names.length <= 12 ? '\n\n' + names.join('\n') : '\n\n(' + names.length + ' archivos)';
   if (!confirm('¿Borrar ' + names.length + ' pieza(s) del disco?' + detalle +
                '\n\nEsta acción es IRREVERSIBLE.')) return;
@@ -270,16 +285,20 @@ async function deleteSelected() {
     });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const out = await res.json();
-    if (out.skipped && out.skipped.length) {
-      alert('No se pudieron borrar: ' + out.skipped.join(', '));
+    const deleted = out.deleted || [];
+    const skipped = out.skipped || [];
+    if (skipped.length) {
+      alert('No se pudieron borrar:\n' + skipped.join('\n') +
+            '\n\nSi ya no existen se descartan solos al recargar.');
     }
-    if (out.deleted && out.deleted.length) {
-      // Quitar lo borrado de la selección persistida y recargar.
-      const borrados = new Set(out.deleted);
-      saveSelectedNames(getSelectedNames().filter(n => !borrados.has(n)));
-      window.location.reload();
-      return;
+    if (deleted.length) {
+      // Quitar lo borrado de la selección persistida y recargar la vista.
+      saveSelectedNames(getSelectedNames().filter(n => !deleted.includes(n)));
     }
+    // Recargar siempre: poda la selección contra la galería real y refleja el
+    // borrado aunque lo eliminado estuviera en otra página.
+    window.location.reload();
+    return;
   } catch (e) {
     alert('Error al borrar: ' + e.message);
   }
@@ -295,6 +314,7 @@ function clearSelection() {
 
 // Restaurar selección guardada al cargar la página (viene de otra página).
 (function restoreGallerySelection() {
+  pruneGallerySelection();
   const set = new Set(getSelectedNames());
   document.querySelectorAll('.sel').forEach(cb => {
     if (set.has(cb.dataset.mediaName)) cb.checked = true;

@@ -54,6 +54,26 @@ def test_out_of_range_page_clamps(gallery):
     assert len(_names(r.get_data(as_text=True))) == 5
 
 
+def test_gallery_exposes_all_names_for_pruning(gallery):
+    """La selección persistida se poda contra TODA la galería, no solo la página.
+
+    El frente necesita la lista completa de nombres vivos para descartar de
+    `sessionStorage` los que ya no existen y para borrar lo seleccionado en
+    otras páginas.
+    """
+    import json
+    import re
+
+    with app.test_client() as c:
+        html = c.get("/generacion").get_data(as_text=True)
+
+    match = re.search(r"const ALL_NAMES = new Set\((.*?)\);", html)
+    assert match, "falta ALL_NAMES: el frente no puede podar la selección vieja"
+    names = json.loads(match.group(1))
+    assert len(names) == 45
+    assert "pieza-000.png" in names  # existe pero no está en la página 1
+
+
 def test_search_filters_on_server(gallery):
     with app.test_client() as c:
         r = c.get("/generacion?q=pieza-004")

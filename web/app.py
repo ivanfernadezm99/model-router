@@ -222,6 +222,10 @@ def generacion():
     names = [p.name for p in base.iterdir()
              if p.is_file() and p.suffix.lower() in (".png", ".mp4")
              and not p.name.startswith(".")]
+    # Lista completa ANTES de filtrar/paginar: el frente la usa para podar la
+    # selección guardada en `sessionStorage` y para borrar lo tildado en otras
+    # páginas, no solo lo visible.
+    all_names = sorted(names)
     # Hoja de contacto al frente; el resto por fecha de modificación
     # descendente: lo recién generado aparece en la primera página.
     names.sort(key=lambda n: (0 if n.startswith("aviso-00") else 1,
@@ -267,7 +271,8 @@ def generacion():
     return render_template("generacion.html", assets=assets, sheet=sheet,
                            empty=total == 0, count=total,
                            page=page, total_pages=total_pages, per_page=per_page,
-                           q=q, avisos_src=AVISOS_SRC, base_dir=str(base))
+                           q=q, avisos_src=AVISOS_SRC, base_dir=str(base),
+                           all_names=all_names)
 
 
 def _safe_asset_path(name):
