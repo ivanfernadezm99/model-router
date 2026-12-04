@@ -328,3 +328,49 @@
 2026-11-30 14:23:00 | Backend 5xx port 8082 | request_id=fe69caa9 status=500 hint= target=port:8082
 2026-11-30 14:23:14 | Backend 5xx port 8082 | request_id=a0452433 status=500 hint= target=port:8082
 2026-11-30 14:23:14 | Backend 5xx port 8082 | request_id=b5e3d106 status=500 hint= target=port:8082
+2026-11-30 15:42:32 | Backend 5xx port 8082 | request_id=7f2c3183 status=500 hint= target=port:8082
+2026-11-30 15:42:34 | Switch timeout: sdxl | health 8188/system_stats no respondió en 1200s — modelo no cargó
+2026-11-30 15:42:34 | Switch bloqueado: holds faltan | target=sdxl — cuda/kornia no disponibles
+2026-11-30 15:42:34 | Switch bloqueado: holds faltan | target=sdxl — cuda/kornia no disponibles
+2026-11-30 15:43:09 | Backend 5xx port 8082 | request_id=ad56935a status=500 hint= target=port:8082
+2026-11-30 15:43:11 | Switch timeout: sdxl | health 8188/system_stats no respondió en 1200s — modelo no cargó
+2026-11-30 15:43:11 | Switch bloqueado: holds faltan | target=sdxl — cuda/kornia no disponibles
+2026-11-30 15:43:11 | Switch bloqueado: holds faltan | target=sdxl — cuda/kornia no disponibles
+2026-11-30 17:32:32 | Backend 5xx port 8082 | request_id=52c538ba status=500 hint= target=port:8082
+2026-11-30 17:32:32 | Backend 5xx port 8082 | request_id=ada00dcf status=500 hint= target=port:8082
+2026-11-30 17:32:46 | Backend 5xx port 8082 | request_id=39b6eb9a status=500 hint= target=port:8082
+2026-11-30 17:32:46 | Backend 5xx port 8082 | request_id=e82df304 status=500 hint= target=port:8082
+2026-11-30 18:18:13 | Backend 5xx port 8082 | request_id=b9d9faac status=500 hint= target=port:8082
+2026-11-30 18:18:13 | Backend 5xx port 8082 | request_id=d6761ba5 status=500 hint= target=port:8082
+2026-11-30 18:18:20 | Backend 5xx port 8082 | request_id=98ad508b status=500 hint= target=port:8082
+2026-11-30 18:18:20 | Backend 5xx port 8082 | request_id=ee52fb13 status=500 hint= target=port:8082
+2026-11-30 20:15:44 | Backend 5xx port 8082 | request_id=859c68c2 status=500 hint= target=port:8082
+2026-11-30 20:15:45 | Switch timeout: sdxl | health 8188/system_stats no respondió en 1200s — modelo no cargó
+2026-11-30 20:15:45 | Switch bloqueado: holds faltan | target=sdxl — cuda/kornia no disponibles
+2026-11-30 20:15:45 | Switch bloqueado: holds faltan | target=sdxl — cuda/kornia no disponibles
+2026-12-01 10:21:03 | Gateway timeout | request_id=f87c8612 target_port=8082 latency=600064ms — httpx.ReadTimeout
+2026-12-02 09:20:47 | Backend 5xx port 8082 | request_id=c379ebd3 status=500 hint= target=port:8082
+2026-12-02 09:20:49 | Switch timeout: sdxl | health 8188/system_stats no respondió en 1200s — modelo no cargó
+2026-12-02 09:20:49 | Switch bloqueado: holds faltan | target=sdxl — cuda/kornia no disponibles
+2026-12-02 09:20:49 | Switch bloqueado: holds faltan | target=sdxl — cuda/kornia no disponibles
+2026-12-02 10:05:47 | Gateway proxy error | request_id=d063f8a0 target_port=8082 — Server disconnected without sending a response.
+2026-12-02 10:14:57 | Backend 5xx port 8082 | request_id=aecf5ea6 status=500 hint= target=port:8082
+2026-12-02 10:14:58 | Switch timeout: sdxl | health 8188/system_stats no respondió en 1200s — modelo no cargó
+2026-12-02 10:14:59 | Switch bloqueado: holds faltan | target=sdxl — cuda/kornia no disponibles
+2026-12-02 10:14:59 | Switch bloqueado: holds faltan | target=sdxl — cuda/kornia no disponibles
+2026-12-02 18:59:43 | Backend 5xx port 8082 | request_id=df1e73ea status=500 hint= target=port:8082
+2026-12-02 18:59:45 | Switch timeout: sdxl | health 8188/system_stats no respondió en 1200s — modelo no cargó
+2026-12-02 18:59:45 | Switch bloqueado: holds faltan | target=sdxl — cuda/kornia no disponibles
+2026-12-02 18:59:45 | Switch bloqueado: holds faltan | target=sdxl — cuda/kornia no disponibles
+2026-12-04 12:58:32 | Backend 5xx port 8082 | request_id=a81c321c status=500 hint= target=port:8082
+2026-12-04 12:58:33 | Switch timeout: sdxl | health 8188/system_stats no respondió en 1200s — modelo no cargó
+2026-12-04 12:58:33 | Switch bloqueado: holds faltan | target=sdxl — cuda/kornia no disponibles
+2026-12-04 12:58:33 | Switch bloqueado: holds faltan | target=sdxl — cuda/kornia no disponibles
+2026-12-04 12:59:17 | Backend 5xx port 8082 | request_id=385b10fb status=500 hint= target=port:8082
+2026-12-04 12:59:19 | Switch timeout: sdxl | health 8188/system_stats no respondió en 1200s — modelo no cargó
+2026-12-04 12:59:19 | Switch bloqueado: holds faltan | target=sdxl — cuda/kornia no disponibles
+2026-12-04 12:59:19 | Switch bloqueado: holds faltan | target=sdxl — cuda/kornia no disponibles
+2026-12-04 14:08:12 | Backend 5xx port 8082 | request_id=51e1c59d status=500 hint= target=port:8082
+2026-12-04 14:08:14 | Switch timeout: sdxl | health 8188/system_stats no respondió en 1200s — modelo no cargó
+2026-12-04 14:08:14 | Switch bloqueado: holds faltan | target=sdxl — cuda/kornia no disponibles
+2026-12-04 14:08:14 | Switch bloqueado: holds faltan | target=sdxl — cuda/kornia no disponibles
