@@ -3,7 +3,7 @@ import io
 import pytest
 from types import SimpleNamespace
 
-from web.app import app
+from web.app import app, resolve_filemanager_app_id
 
 
 def test_upload_to_composer_uses_user_jwt_and_preserves_multipart_file(monkeypatch):
@@ -33,6 +33,10 @@ def test_upload_to_composer_uses_user_jwt_and_preserves_multipart_file(monkeypat
         )
 
     monkeypatch.setattr("web.app.requests.post", fake_post)
+    monkeypatch.setattr(
+        "web.app.requests.get",
+        lambda url, **kwargs: SimpleNamespace(status_code=200),
+    )
 
     with app.test_client() as client:
         response = client.post(
@@ -50,6 +54,74 @@ def test_upload_to_composer_uses_user_jwt_and_preserves_multipart_file(monkeypat
     assert captured["files"]["file"][1] == b"generated-image-bytes"
     assert captured["files"]["file"][2] == "image/png"
     assert captured["data"] == {"isTemporary": "false", "description": ""}
+
+
+def test_upload_uses_live_application_when_configured_id_was_removed(monkeypatch):
+    """A stale configured application id must not reach the upload endpoint.
+
+    ECFileManager was rebuilt and the old application id now returns 404; the
+    File insert then fails with an EF Core DbUpdateException. The router must
+    resolve a currently active POS application before posting the file.
+    """
+    captured = {}
+
+    def fake_get(url, **kwargs):
+        if url.endswith("/application/061c9c31-3550-41d8-821c-631a6df26a1b"):
+            return SimpleNamespace(status_code=404)
+        if url.endswith("/application"):
+            return SimpleNamespace(
+                status_code=200,
+                json=lambda: [
+                    {
+                        "id": "old-pos-app",
+                        "name": "Sistema POS - Gestión de Archivos",
+                        "createdDate": "2026-11-22T18:00:00",
+                        "isActive": True,
+                    },
+                    {
+                        "id": "live-pos-app",
+                        "name": "Sistema POS - Gestión de Archivos",
+                        "createdDate": "2026-12-03T10:00:00",
+                        "isActive": True,
+                    },
+                    {
+                        "id": "backups-app",
+                        "name": "POS-DatabaseBackups",
+                        "createdDate": "2026-12-03T12:00:00",
+                        "isActive": True,
+                    },
+                ],
+            )
+        pytest.fail(f"unexpected GET {url}")
+
+    def fake_post(url, *, headers, files, data, timeout):
+        captured["url"] = url
+        return SimpleNamespace(status_code=201, json=lambda: {"id": "file-live"})
+
+    monkeypatch.setattr("web.app.requests.get", fake_get)
+    monkeypatch.setattr("web.app.requests.post", fake_post)
+
+    with app.test_client() as client:
+        response = client.post(
+            "/generacion/upload-to-composer",
+            headers={"Authorization": "Bearer user-session-token"},
+            data={"file": (io.BytesIO(b"video-bytes"), "pos-demo.mp4", "video/mp4")},
+            content_type="multipart/form-data",
+        )
+
+    assert response.status_code == 200
+    assert captured["url"] == "https://ecfilemanager.duckdns.org/api/file/application/live-pos-app"
+    assert response.get_json() == {
+        "publicUrl": "https://ecfilemanager.duckdns.org/api/file/file-live/download"
+    }
+
+
+def test_resolve_filemanager_app_id_keeps_configured_id_when_it_is_live(monkeypatch):
+    monkeypatch.setattr(
+        "web.app.requests.get",
+        lambda url, **kwargs: SimpleNamespace(status_code=200),
+    )
+    assert resolve_filemanager_app_id("https://example.test/api", "configured-id") == "configured-id"
 
 
 def test_upload_to_composer_rejects_missing_or_invalid_auth_header(monkeypatch):

@@ -30,6 +30,51 @@ MODEL_ENDPOINTS = {
      "flux": "image",
    }
 
+# ECFileManager application that owns gallery -> composer uploads. The POS front
+# uses this same name when it registers its application.
+FILEMANAGER_APP_NAME = "Sistema POS - Gestión de Archivos"
+
+
+def resolve_filemanager_app_id(fm_base, configured_id, timeout=5):
+    """Return an application id that currently exists in ECFileManager.
+
+    A hardcoded id can disappear when the FileManager database is rebuilt. The
+    upload then fails on the server with a generic EF Core DbUpdateException
+    ("An error occurred while saving the entity changes") because the File row
+    has a foreign key to Applications. Validate the configured id and fall back
+    to the newest active POS application when it is gone.
+    """
+    if configured_id:
+        try:
+            if requests.get(f"{fm_base}/application/{configured_id}", timeout=timeout).status_code == 200:
+                return configured_id
+        except requests.RequestException as exc:
+            log.warning("[upload-to-composer] could not validate application_id: %s", exc)
+            return configured_id
+
+    try:
+        resp = requests.get(f"{fm_base}/application", timeout=timeout)
+        applications = resp.json() if resp.status_code == 200 else []
+    except (requests.RequestException, ValueError) as exc:
+        log.warning("[upload-to-composer] could not list applications: %s", exc)
+        return configured_id
+
+    candidates = [
+        a for a in applications
+        if a.get("isActive", True)
+        and (a.get("name") or "").strip().casefold() == FILEMANAGER_APP_NAME.casefold()
+    ]
+    candidates.sort(key=lambda a: a.get("createdDate") or "", reverse=True)
+    if candidates:
+        resolved = candidates[0].get("id")
+        if resolved and resolved != configured_id:
+            log.warning(
+                "[upload-to-composer] application_id %s no longer exists; using %s",
+                configured_id, resolved,
+            )
+            return resolved
+    return configured_id
+
 
 @app.route("/favicon.ico")
 def favicon():
@@ -765,8 +810,6 @@ def generacion_upload_to_composer():
     if not uploaded_file:
         return jsonify({"error": "falta file"}), 400
 
-    upload_url = f"{fm_base}/file/application/{fm_app_id}"
-    
     # Authorization: usar el del request o el fallback de config/env si no viene
     auth = request.headers.get("Authorization", "")
     if not auth.startswith("Bearer "):
@@ -775,6 +818,13 @@ def generacion_upload_to_composer():
             auth = f"Bearer {service_token}"
         else:
             return jsonify({"error": "credencial de autorización faltante o inválida"}), 401
+
+    # The configured id may have been removed when FileManager was rebuilt.
+    # Resolve a live one before uploading, otherwise SaveChanges fails with an
+    # opaque "An error occurred while saving the entity changes" on the server.
+    fm_app_id = resolve_filemanager_app_id(fm_base, fm_app_id)
+    upload_url = f"{fm_base}/file/application/{fm_app_id}"
+
     files = {"file": (uploaded_file.filename, uploaded_file.stream, uploaded_file.mimetype)}
     data = {"isTemporary": "false", "description": ""}
 
