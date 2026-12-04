@@ -623,6 +623,7 @@ function qualityScore(name, ctx) {
         else if (name.includes('q5-65k')) base = 'Q5 corto';
         else if (name.includes('256k')) base = '🔮🚀 QWEN3.8 27B ABLITERATED | DENSO 256K NATIVO + mmproj — texto y visión juntos';
          else if (name.includes('27b-abliterated')) base = '🔮 Qwen3.8-27B-ABLITERATED-Q4_K_M.gguf | DENSO 27B + mmproj visión 64K';
+         else if (name === 'sophon-flash-4b') base = '🎙️ Sophon-Realtime 4B Flash full-duplex (engine :8300 + GPT-Live :8780)';
          else if (name === 'xtts') base = '🎙️ XTTS-v2 clonación de voz (Gradio :7860, bajo demanda)';
          else if (name.includes('vision')) base = '🔮 Qwen2.5-VL-7B-q4_k_m.gguf | DENSO 7B visión';
        else base = '';
@@ -637,6 +638,7 @@ function qualityScore(name, ctx) {
     function roleOf(name) {
       if (name === 'qwen3-27b-abliterated-256k') return { tag: '🔮🚀 VISIÓN + TEXTO', cls: 'vision' };
       if (name.indexOf('vision') !== -1) return { tag: '🔮 VISIÓN', cls: 'vision' };
+      if (name === 'sophon-flash-4b') return { tag: '🎙️ VOZ FULL-DUPLEX', cls: 'voice' };
       if (name === 'xtts') return { tag: '🎙️ VOZ', cls: 'voice' };
       if (name.indexOf('wan') !== -1 || name === 'sdxl' || name === 'qwen-image' || name === 'flux-schnell' || name === 'echomimic-v2') return { tag: '🎬 GENERACIÓN', cls: 'gen' };
       return { tag: '🚀 TEXTO', cls: 'text' };
@@ -652,7 +654,7 @@ function qualityScore(name, ctx) {
         var fallback = d.default_model || saved || null;
         // sort: 30B Q4 primero (100/150/190), luego Q5, luego 14B
 MODELS_CACHE.sort(function(a,b){
-            var order = ['qwen3-27b-abliterated-256k','qwen3-27b-flagship','qwen3-coder-30b-abliterated','qwen3-coder-30b-abliterated-190k-ram','coder-30b-190k','coder-14b-100k','coder-14b-150k','coder-14b-190k','coder-14b-250k-ram','wan-2.2-t2v','wan-14b','wan-i2v-14b','sdxl','qwen-image','echomimic-v2','nimble-9b-decision','xtts'];
+            var order = ['qwen3-27b-abliterated-256k','qwen3-27b-flagship','qwen3-coder-30b-abliterated','qwen3-coder-30b-abliterated-190k-ram','coder-30b-190k','coder-14b-100k','coder-14b-150k','coder-14b-190k','coder-14b-250k-ram','wan-2.2-t2v','wan-14b','wan-i2v-14b','sdxl','qwen-image','echomimic-v2','nimble-9b-decision','sophon-flash-4b','xtts'];
            var ia = order.indexOf(a.name); var ib = order.indexOf(b.name);
            if (ia === -1) ia = 99; if (ib === -1) ib = 99;
            return ia - ib;

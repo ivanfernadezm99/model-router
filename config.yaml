@@ -100,6 +100,17 @@ models:
     health_endpoint: /
     vram_mb: 2500
     args: []
+  # Sophon-Realtime 4B Flash — voz full-duplex. UNA sola entrada carga las tres
+  # etapas (thinker + talker + code2wav) en la misma GPU vía CUDA MPS y el
+  # gateway GPT-Live/Realtime. Engine :8300, gateway :8780 (health acá).
+  # CONFIG se fuerza en el unit: los pesos actuales traen hidden_size=4096 y
+  # el autodetect de start.sh (2560) elegiría la config de 32B → OOM.
+  sophon-flash-4b:
+    service: sophon-flash-4b.service
+    port: 8780
+    health_endpoint: /health
+    vram_mb: 21500
+    args: []
   coder-14b-100k:
     service: llama-code-q4.service
     port: 8082

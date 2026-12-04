@@ -1,0 +1,18 @@
+[Unit]
+Description=Sophon-Realtime 4B Flash - voz full-duplex (engine :8300 + GPT-Live :8780, VRAM exclusiva)
+After=network.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/home/servidor/Descargas/sophon-realtime
+Environment=PYTHONUNBUFFERED=1
+# start.sh bloquea hasta READY (~10 min la primera vez). Se lanza en background
+# y el readiness real lo decide el health poll del router (1200 s), no el unit.
+ExecStart=/bin/bash -c 'cd /home/servidor/Descargas/sophon-realtime && { MODEL_DIR=/home/servidor/Modelos/Sophon-Realtime-4B-Flash CONFIG=sophon_realtime_flash_4b.yaml GPU=0 PORT=8300 bash flash/start.sh >> /tmp/sophon-engine-8300.log 2>&1 && GPU=0 BUILD=flash PORT=8300 LIVE_PORT=8780 bash live/start_live.sh >> /tmp/sophon-live-8780.log 2>&1; } & exit 0'
+ExecStop=/bin/bash -c 'cd /home/servidor/Descargas/sophon-realtime && LIVE_PORT=8780 bash live/stop_live.sh >/dev/null 2>&1; PORT=8300 bash flash/stop.sh >/dev/null 2>&1; exit 0'
+TimeoutStartSec=30
+TimeoutStopSec=150
+
+[Install]
+WantedBy=default.target

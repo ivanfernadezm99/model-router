@@ -95,3 +95,12 @@ journalctl --user -u model-router-gateway.service -o cat | grep sampler_patch
 - **Workflow:** `~/ComfyUI/user/default/workflows/qwen-image-edit-menu-test.json` (vía API `:8188/prompt`).
 - **Test 2026-10-07 (NUEVOMENU.png, 52 precios):** layout preservado, varios precios OK, PERO texto deformado en partes, 1 precio mal y numeración corrida. **No apto para producción; no exponer en el front todavía.**
 - **Próximo paso:** reintentar por secciones (menos cambios por pasada) o evaluar FLUX.1-Kontext.
+
+## 🎙️ Sophon-Realtime 4B Flash — voz full-duplex (2026-12-02)
+
+- **Pesos:** `/home/servidor/Modelos/Sophon-Realtime-4B-Flash` (13 GB, bajados con EnlacesDownloader desde `adventists-ai/Sophon-Realtime-4B-Flash`). `thinker/` (4B DuplexJev, bf16) + `talker/` + `voices/`. Sin visión: el cerebro 4B es solo voz.
+- **Una sola entrada del registry:** `sophon-flash-4b` → `sophon-flash-4b.service`. El unit levanta el engine en `:8300` (`thinker` + `talker` + `code2wav` juntos en la misma GPU vía CUDA MPS) y después el gateway GPT-Live/OpenAI-Realtime en `:8780`. Health del router apunta a `:8780/health`; el engine expone `:8300/health`.
+- **VRAM:** ~21 GB (config `sophon_realtime_flash_4b.yaml`: 55% thinker / 20% talker / 7% decoder); medido 22.346 MiB con el gateway live arriba. El ASR del gateway live usa GPU (`GPU=0`): con `GPU=-1` torch falla con `No CUDA GPUs are available` y el switch nunca termina. El router es exclusivo: al elegirlo se descarga el LLM y viceversa.
+- **Ojo:** `start.sh` autodetecta 4B por `hidden_size: 2560`, pero los pesos actuales traen `4096`. El unit fuerza `CONFIG=sophon_realtime_flash_4b.yaml`; si no, carga la config de 32B y hace OOM.
+- **Tiempo:** primera carga ~10 min (compilación de kernels, caché local en `flash/`); siguientes ~5-8 min. El health poll del router tolera 1200 s. El idle reaper (600 s) descarga el modelo; la próxima voz vuelve a tardar en cargar.
+- **Endpoints:** `ws://127.0.0.1:8780/v1/live/sessions` (GPT-Live), `ws://127.0.0.1:8780/v1/realtime` (OpenAI Realtime) y engine `ws://127.0.0.1:8300/v1/realtime`. Los builds 4B NO delegan (eso requiere 32B, no entra en 24 GB).

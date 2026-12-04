@@ -99,3 +99,18 @@ def test_xtts_is_on_demand_registry_entry():
     assert spec["health_endpoint"] == "/"
     assert spec["args"] == []
     validate_health(spec["health_endpoint"], spec["port"])
+
+
+def test_sophon_4b_is_one_on_demand_entry():
+    """Una sola selección carga engine + gateway live; health :8780 permitido."""
+    from src.common.validation import validate_health
+
+    r = Registry("config.yaml").load()
+    spec = r.resolve("sophon-flash-4b")
+    assert spec["service"] == "sophon-flash-4b.service"
+    assert spec["port"] == 8780
+    assert spec["health_endpoint"] == "/health"
+    assert spec["vram_mb"] == 21500
+    assert spec["args"] == []
+    validate_health(spec["health_endpoint"], spec["port"])
+    validate_health("/health", 8300)
