@@ -303,6 +303,30 @@ def test_holds_block_swap():
         assert result is False
 
 
+def test_llm_holds_do_not_require_kornia():
+    """An LLM (llama-* service) must switch with only the cuda hold, even when
+    kornia is missing — kornia is image/video specific. Models like
+    qwen3-27b-abliterated-256k do not start with 'coder' but are still LLMs."""
+    registry = MagicMock()
+    registry.resolve.return_value = {
+        "service": "llama-code-qwen3-27b-abliterated-256k.service",
+        "port": 8082,
+        "health_endpoint": "/health",
+        "vram_mb": 23200,
+        "args": [],
+    }
+    orch = Orchestrator(registry=registry)
+    with patch("src.orchestrator.lifecycle.holds_ok", return_value=(True, False)):
+        assert orch._check_holds(
+            "qwen3-27b-abliterated-256k", registry.resolve.return_value
+        ) is True
+    # Missing cuda hold still blocks an LLM.
+    with patch("src.orchestrator.lifecycle.holds_ok", return_value=(False, False)):
+        assert orch._check_holds(
+            "qwen3-27b-abliterated-256k", registry.resolve.return_value
+        ) is False
+
+
 # --- idle ---
 
 

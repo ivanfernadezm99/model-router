@@ -210,10 +210,15 @@ class Orchestrator:
         self.active_service: str | None = None
         self.switching_to: str | None = None  # set before lock, cleared after switch
 
-    def _check_holds(self, target: str | None = None) -> bool:
+    def _check_holds(self, target: str | None = None, spec: dict | None = None) -> bool:
         a, b = holds_ok()
-        # LLM (coder-*) only needs cuda hold; kornia is SDXL/ComfyUI specific (FX-8350 AVX2)
-        if target and target.startswith("coder"):
+        # LLM (llama.cpp) only needs cuda hold; kornia is SDXL/ComfyUI specific.
+        # Identify LLMs by their service (llama-*), not by the model name: models
+        # like qwen3-27b-abliterated-256k run on llama-code-*.service and must not
+        # be blocked by a missing kornia pin (kornia is image/video only).
+        service = (spec or {}).get("service") or ""
+        is_llm = service.startswith("llama") or bool(target and target.startswith("coder"))
+        if is_llm:
             if not a:
                 logger.warning("holds missing cuda=%s kornia=%s — blocking swap for %s", a, b, target)
                 return False
@@ -293,7 +298,7 @@ class Orchestrator:
                 except Exception as exc:
                     logger.warning("SWITCH-ADOPT-PROBE-FAILED target=%s err=%s", target, exc)
 
-            if not self._check_holds(target):
+            if not self._check_holds(target, spec):
                 logger.warning(
                     "SWITCH-BLOCKED-HOLDS target=%s active_model=%s", target, self.active_model,
                 )
