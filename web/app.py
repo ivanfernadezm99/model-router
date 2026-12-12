@@ -2,6 +2,7 @@
 import base64
 import logging
 import os
+from datetime import datetime
 
 import requests
 import yaml
@@ -141,6 +142,11 @@ def _generacion_dir():
     return pathlib.Path(__file__).parent.joinpath(*GENERACION_SUBDIR)
 
 
+def _fmt_mtime(ts):
+    """Fecha/hora local de la última modificación, para mostrar en la galería."""
+    return datetime.fromtimestamp(ts).strftime("%d/%m/%Y %H:%M")
+
+
 def _asset_label(name):
     if name in AVISO_TITLES:
         return AVISO_TITLES[name]
@@ -219,17 +225,29 @@ def generacion():
             base.unlink(missing_ok=True)
             base.mkdir(parents=True, exist_ok=True)
 
+    # La hoja de contacto (aviso-00*) es un collage de piezas viejas: ya no se
+    # muestra en la galería (el archivo sigue en disco, solo queda fuera del
+    # listado, el conteo y el paginado).
     names = [p.name for p in base.iterdir()
              if p.is_file() and p.suffix.lower() in (".png", ".mp4")
-             and not p.name.startswith(".")]
+             and not p.name.startswith(".")
+             and not p.name.startswith("aviso-00")]
     # Lista completa ANTES de filtrar/paginar: el frente la usa para podar la
     # selección guardada en `sessionStorage` y para borrar lo tildado en otras
     # páginas, no solo lo visible.
     all_names = sorted(names)
-    # Hoja de contacto al frente; el resto por fecha de modificación
-    # descendente: lo recién generado aparece en la primera página.
-    names.sort(key=lambda n: (0 if n.startswith("aviso-00") else 1,
-                              -(base / n).stat().st_mtime_ns, n))
+    # Por fecha de modificación descendente: lo recién generado aparece
+    # en la primera página.
+    names.sort(key=lambda n: (-(base / n).stat().st_mtime_ns, n))
+    # Última actualización de la galería completa (la pieza más nueva), para
+    # mostrarla junto a las fotos/videos sin depender de la página o la búsqueda.
+    last_updated_at = None
+    if names:
+        try:
+            newest = max((base / n).stat().st_mtime for n in names)
+            last_updated_at = _fmt_mtime(newest)
+        except OSError:
+            last_updated_at = None
 
     # Búsqueda en servidor: filtra ANTES de paginar para no mandar todo el HTML.
     q = (request.args.get("q") or "").strip()
@@ -248,28 +266,28 @@ def generacion():
     page = min(max(page, 1), total_pages)
     page_names = names[(page - 1) * per_page: page * per_page]
 
-    sheet, assets = None, []
+    assets = []
     for name in page_names:
         p = base / name
+        st = p.stat()
         entry = {
             "name": name,
             "url": f"/static/generacion/{name}",
             "exists": True,
-            "size_mb": round(p.stat().st_size / 1048576, 2),
+            "size_mb": round(st.st_size / 1048576, 2),
             "label": _asset_label(name),
             "note": _asset_note(name, p),
             "is_video": p.suffix.lower() == ".mp4",
+            "updated_at": _fmt_mtime(st.st_mtime),
         }
-        if name.startswith("aviso-00"):
-            sheet = entry
-        else:
-            assets.append(entry)
+        assets.append(entry)
 
     # La carpeta es la fuente de verdad: NO hay una lista de "archivos que deben
     # estar". Si borrás una pieza desaparece y la página no la reclama. Solo
     # mostramos un aviso neutro cuando la galería quedó vacía.
-    return render_template("generacion.html", assets=assets, sheet=sheet,
+    return render_template("generacion.html", assets=assets,
                            empty=total == 0, count=total,
+                           last_updated_at=last_updated_at,
                            page=page, total_pages=total_pages, per_page=per_page,
                            q=q, avisos_src=AVISOS_SRC, base_dir=str(base),
                            all_names=all_names)

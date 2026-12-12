@@ -86,3 +86,24 @@ def test_search_result_paginates(gallery):
     with app.test_client() as c:
         r = c.get("/generacion?q=otra")
     assert _names(r.get_data(as_text=True)) == ["otra-cosa.png"]
+
+
+def test_gallery_hides_contact_sheet_collage(gallery):
+    """La hoja de contacto (collage de fotos viejas) ya no ocupa la galería."""
+    (gallery / "aviso-00-hoja-de-contacto.png").write_bytes(b"x")
+    with app.test_client() as c:
+        html = c.get("/generacion").get_data(as_text=True)
+    assert "Vista de conjunto" not in html
+    assert "aviso-00-hoja-de-contacto.png" not in _names(html)
+    assert "pieza-044.png" in _names(html)
+
+
+def test_gallery_shows_last_update_date_and_time(gallery):
+    """Cada pieza muestra fecha/hora de su última actualización (mtime)."""
+    from datetime import datetime
+
+    expected = datetime.fromtimestamp(1_700_000_044).strftime("%d/%m/%Y %H:%M")
+    with app.test_client() as c:
+        html = c.get("/generacion").get_data(as_text=True)
+    assert "Última actualización:" in html
+    assert f"Actualizado: {expected}" in html

@@ -29,10 +29,6 @@
     table.ev td { padding:5px 8px; border-bottom:1px solid #22222e; vertical-align:top; }
     table.ev td:first-child { color:var(--muted); white-space:nowrap; width:170px; }
     code { background:#0d0d1a; padding:1px 5px; border-radius:3px; font-size:.9em; }
-    /* Vista de conjunto: rompe el ancho de 1100px para verse grande */
-    .bleed { margin-left:calc(50% - 50vw); margin-right:calc(50% - 50vw); padding:0 20px; }
-    .sheet { display:block; }
-    .sheet img { width:100%; display:block; border:1px solid #2a2a3a; border-radius:8px; background:#0d0d1a; }
   </style>
 </head>
 <body>
@@ -42,6 +38,7 @@
     <a href="/downloads" style="color:var(--accent)">descargas</a> ·
     {{ count }} piezas de <strong>Enlaces Chaco</strong> y videos publicitarios
     <code>contenido-visual-ia</code>
+    {% if last_updated_at %} · 🕒 Última actualización: <strong>{{ last_updated_at }}</strong>{% endif %}
   </p>
 
   {% if empty %}
@@ -49,19 +46,6 @@
     La galería está vacía. Copiá las piezas generadas a
     <code>{{ base_dir }}/</code> (por ejemplo desde <code>{{ avisos_src }}/</code>)
     y aparecen acá solas, sin tocar código.
-  </div>
-  {% endif %}
-
-  {% if sheet %}
-  <h2>Vista de conjunto</h2>
-  <div class="bleed">
-    <a class="sheet" href="{{ sheet.url }}" target="_blank" rel="noopener" title="Abrir a tamaño completo">
-      <img src="{{ sheet.url }}" alt="{{ sheet.label }}" loading="lazy">
-    </a>
-    <p class="muted small" style="margin-top:8px;">
-      Vista de conjunto en un solo cuadro — <strong>clic en la imagen para abrirla a tamaño completo</strong>
-      ({{ sheet.size_mb }} MB) y hacer zoom. Abajo tenés cada pieza suelta.
-    </p>
   </div>
   {% endif %}
 
@@ -102,6 +86,7 @@
         <strong>{{ a.label }}</strong>
         <span class="badge ok">✓ presente · {{ a.size_mb }} MB</span>
         <div class="muted small">{{ a.note }}</div>
+        <div class="muted small">🕒 Actualizado: {{ a.updated_at }}</div>
         <div style="margin-top:8px; display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
           <label class="small" style="display:flex; align-items:center; gap:4px; cursor:pointer;">
             <input type="checkbox" class="sel" data-media-url="{{ a.url }}" data-media-name="{{ a.name }}" onchange="onSelectChange()"> seleccionar
@@ -129,6 +114,7 @@
         <strong>{{ a.label }}</strong>
         <span class="badge ok">✓ presente · {{ a.size_mb }} MB</span>
         <div class="muted small">{{ a.note }}</div>
+        <div class="muted small">🕒 Actualizado: {{ a.updated_at }}</div>
         <div style="margin-top:8px; display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
           <label class="small" style="display:flex; align-items:center; gap:4px; cursor:pointer;">
             <input type="checkbox" class="sel" data-media-url="{{ a.url }}" data-media-name="{{ a.name }}" onchange="onSelectChange()"> seleccionar
