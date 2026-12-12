@@ -633,10 +633,14 @@ function qualityScore(name, ctx) {
       if (!ctx) return '?';
       return Math.round(ctx/1000) + 'K';
     }
+    // Mark models managed by contenido visual IA project (ComfyUI-based).
+    function isContenidoVisualModel(name) {
+      var cvNames = ['sdxl', 'qwen-image', 'wan-2.2-t2v', 'flux-schnell', 'wan-i2v-14b', 'wan-14b', 'echomimic-v2'];
+      return cvNames.indexOf(name) !== -1;
+    }
     // Etiqueta de rol visible AL PRINCIPIO de cada opción: aunque el <select>
     // corte el texto, se sigue leyendo si el modelo es visión, texto, voz o gen.
-    function roleOf(name) {
-      if (name === 'qwen3-27b-abliterated-256k') return { tag: '🔮🚀 VISIÓN + TEXTO', cls: 'vision' };
+    function roleOf(name) {      if (name === 'qwen3-27b-abliterated-256k') return { tag: '🔮🚀 VISIÓN + TEXTO', cls: 'vision' };
       if (name.indexOf('vision') !== -1) return { tag: '🔮 VISIÓN', cls: 'vision' };
       if (name === 'sophon-flash-4b') return { tag: '🎙️ VOZ FULL-DUPLEX', cls: 'voice' };
       if (name === 'xtts') return { tag: '🎙️ VOZ', cls: 'voice' };
@@ -648,7 +652,8 @@ function qualityScore(name, ctx) {
         var r = await fetch('/api/models');
         var d = await r.json();
         MODELS_CACHE = d.models || [];
-        activeSel.innerHTML = '';
+        // Never wipe the combo: keep a fallback option even if the model list is empty.
+        activeSel.innerHTML = '<option value="">Cargando modelos...</option>';
         var hasActive = MODELS_CACHE.some(function(m){ return m.active; });
         var saved = null; try { saved = localStorage.getItem('activeModel'); } catch(e) {}
         var fallback = d.default_model || saved || null;
@@ -666,7 +671,8 @@ MODELS_CACHE.sort(function(a,b){
           var score = qualityScore(m.name, m.ctx);
           var stars = '★'.repeat(Math.round(score)) + '☆'.repeat(5 - Math.round(score));
           var isNew = (m.name === 'qwen3-27b-abliterated-256k' || m.name === 'qwen3-27b-flagship' || m.name === 'qwen3-coder-30b-abliterated' || m.name === 'qwen3-coder-30b-abliterated-190k-ram' || m.name === 'wan-2.2-t2v');
-          o.textContent = (m.active ? '● ' : '○ ') + roleOf(m.name).tag + ' · ' + (isNew ? '🆕 ' : '') + m.name + ' — ' + fmtCtxShort(m.ctx) + ' ctx — ' + fmtGB(m.vram_mb || 0) + 'GB — ' + q + ' ' + stars + (m.active ? ' [ACTIVO]' : '') + (m.name === d.default_model ? ' ★ default' : '');
+          var cvBadge = isContenidoVisualModel(m.name) ? ' <span class="muted small">(contenido visual IA)</span>' : '';
+          o.textContent = (m.active ? '● ' : '○ ') + roleOf(m.name).tag + ' · ' + (isNew ? '🆕 ' : '') + m.name + ' — ' + fmtCtxShort(m.ctx) + ' ctx — ' + fmtGB(m.vram_mb || 0) + 'GB — ' + q + ' ' + stars + cvBadge + (m.active ? ' [ACTIVO]' : '') + (m.name === d.default_model ? ' ★ default' : '');
           if (m.active) o.selected = true;
           else if (!hasActive && fallback && m.name === fallback) o.selected = true;
           else if (!hasActive && !fallback && MODELS_CACHE[0] && m.name === MODELS_CACHE[0].name) o.selected = true;
@@ -677,8 +683,16 @@ MODELS_CACHE.sort(function(a,b){
         var nowActive = null;
         MODELS_CACHE.forEach(function(m) { if (m.active) nowActive = m.name; });
         if (nowActive !== loadedModel) { loadedModel = nowActive; validateForm(); }
-        if (!MODELS_CACHE.length) activeDesc.textContent = d.error || 'Sin modelos.';
-      } catch (e) { activeDesc.textContent = 'Error cargando modelos (' + e.message + ')'; }
+        if (!MODELS_CACHE.length) {
+          // Fallback: show available models from config if the API returned none,
+          // or keep the "Cargando modelos..." option.
+          if (d.error) activeDesc.textContent = d.error;
+          else activeDesc.textContent = 'Sin modelos disponibles. Seguí agregando modelos al router config.';
+        }
+      } catch (e) {
+        // On error, keep the fallback option and show a helpful message.
+        activeDesc.textContent = 'Error cargando modelos: ' + e.message + '. Verificá que el router esté corriendo.';
+      }
     }
     function fmtCtx(ctx) {
       if (!ctx) return '';
@@ -760,7 +774,7 @@ MODELS_CACHE.sort(function(a,b){
     function tick(fn, ms) {
       setInterval(function () { if (!document.hidden) fn(); }, ms);
     }
-    tick(loadHealth, 30000); tick(loadQueue, 30000); tick(loadModels, 60000);
+    tick(loadHealth, 30000); tick(loadQueue, 30000); tick(loadModels, 15000);
     document.addEventListener('visibilitychange', function () {
       if (!document.hidden) { loadHealth(); loadQueue(); loadModels(); }
     });
