@@ -12,14 +12,20 @@ Objective: one authoritative model catalog in `config.yaml` (descriptions + job 
 
 ## Tasks
 
-- T1 (S3, S4) inline: Golden fixture `tests/golden_model_descs.json` from current `MODEL_DESCS` + characterization tests `tests/test_model_catalog.py` (loader, endpoint, worker matrix, validation). RED against pre-refactor code where applicable (loader does not exist yet).
-- T2 (S2, S3) inline: Add `descriptions:`, `job_targets:`, `aliases:` to `config.yaml` (verbatim strings); add `src/registry/catalog.py` pure loader functions. No consumer switched yet.
-- T3 (S2, S3) inline: Switch `web/app.py` `/api/models` to catalog (single config load; remove `MODEL_DESCS` dict and duplicated load blocks). Golden/endpoint tests green.
-- T4 (S2, S3) inline: Switch `worker._target_for_kind` to catalog `job_targets`/`aliases`, preserving exact semantics. Existing `test_qwen_image_job.py` green.
-- T5 (S3, S4, S5) delegated verifier: Full suite + live smoke (restart `model-router-web`, curl `/api/models` and `/generacion`). Independent verifier at feature end for item 3.
+- [x] T1 (S3, S4) inline: Golden fixture + characterization tests. RED observed (15 failed / 4 passed pre-refactor). Commit `7146446`.
+- [x] T2 (S2, S3) inline: `config.yaml` sections + `src/registry/catalog.py` + `validate_config` checks. Commit `dc87537`.
+- [x] T3 (S2, S3) inline: `web/app.py` switched to catalog (MODEL_DESCS removed, single load). Commit `16b69bd`.
+- [x] T4 (S2, S3) inline: `worker._target_for_kind` switched to catalog; source-text test `test_web_descs_include_opencode` migrated to catalog assertions. Commit `c469a43`.
+- [x] T5 (S3, S4, S5) verifier: Independent verifier PASS on S1-S5, 0 blockers; durable probes added as tests. Commit `167540a`. Full suite 294 passed (pre-probe); live smoke `/`, `/generacion`, `/api/models` all 200 with real descs from config.
 
 ## Log
 
 - L1: "empeza con odd, y quiero recordar que ahora el proyecto funciona, no quiero romper todo,asi que va a tener que hacer test robustos."
 - L2 (2026-12-13): Exploration evidence — `MODEL_DESCS` (24 entries) in `web/app.py:419-444`, consumed at `:494`; `_target_for_kind` in `src/jobs/worker.py:118-127`; `config.yaml` models carry service/port/health/vram/args but no desc/job fields; canonical loader `src/registry/config.py:20-32`; baseline `test_qwen_image_job.py` + `test_opencode_valuation.py` = 20 passed. 7 legacy descs have no config model entry (`coder-30b-128k`, `coder-30b-150k`, `coder-30b-a3b`, `coder-q5-65k`, `qwen3-14b-190k`, `qwen3-27b-xl`, `vision-7b`); `nimble-9b-decision` and `sdxl` have desc "" today.
 - Design decision: `config.yaml` gains top-level `descriptions:` (all 24 strings verbatim), optional per-model `desc:` with precedence over the map, `job_targets:` (video/i2v/avatar/image/default), `aliases:` (flux→flux-schnell). `validate_config` validates targets/aliases only when sections present. Accepted edge change: if `config.yaml` cannot be loaded, descriptions degrade to "" (today the static dict survived that failure; the config is already authoritative for ctx/default and required by the gateway).
+- L3 (2026-12-13): T1 RED — `tests/test_model_catalog.py` on pre-refactor code: 15 failed (catalog module absent, validation missing), 4 passed (golden characterization of endpoint/worker). Fixture generated from live `MODEL_DESCS` via AST literal_eval, never hand-copied.
+- L4 (2026-12-13): T2 — sections inserted into `config.yaml` (+40 lines, rest of file untouched), round-trip equality vs golden asserted by script and tests. Catalog tests green (31 with registry).
+- L5 (2026-12-13): T3 — `/api/models` single-load via catalog; script-mode import fallback in `_model_catalog()` verified by verifier probe (cwd=`web/`). Differential: endpoint dump byte-identical vs baseline tree for 25 names (verifier).
+- L6 (2026-12-13): T4 — one existing failure found and fixed properly: `test_web_descs_include_opencode` read source text of `web/app.py`; migrated to catalog assertions (same intent, golden still pins exact strings). Routing matrix 36/36 vs AST-extracted legacy function (verifier).
+- L7 (2026-12-13): T5 evidence — full suite `294 passed` (29s, 0 failed; earlier 12 Redis failures from a prior feature did not reproduce). Live smoke on restarted `model-router-web`: `/` 200, `/generacion?page=1` 200, `/api/models` 200 with real desc/ctx/default_model. Independent verifier (item 3): PASS S1-S5, blockers none; advisories: A1 accepted edge above, A2 alias-deletion blind spot closed by durable probe `test_config_declares_alias_explicitly`, A3 new validation intended. Verifier scratch (2.1 GB in /tmp/opencode) removed by parent.
+- L8 (2026-12-13): Pending user decisions: push/merge of `feat/model-catalog` to `master` on GitHub; restart of the gateway service to load the new worker code in production (web already restarted and verified live). Working tree leftovers untouched by design: `logs/router-errors.log` modified, untracked `.design/`, `.gemini/`, `tmp/`.
