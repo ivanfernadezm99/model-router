@@ -56,10 +56,14 @@ def test_detector_maps_code_to_qwen3_abliterated():
 
 
 def test_web_descs_include_opencode():
-    txt = pathlib.Path("web/app.py").read_text()
-    assert "coder-14b-100k" in txt
-    assert "OPENCODE" in txt
-    assert "Qwen2.5-Coder-14B" in txt
+    # Las descripciones viven en el catálogo (config.yaml), no en web/app.py.
+    from src.registry.catalog import descriptions
+
+    cfg = yaml.safe_load(pathlib.Path("config.yaml").read_text())
+    descs = descriptions(cfg)
+    assert "coder-14b-100k" in descs
+    assert "OPENCODE" in descs["coder-14b-100k"]
+    assert "Qwen2.5-Coder-14B" in descs["coder-14b-100k"]
 
 
 def test_bench_script_exists_and_executable():

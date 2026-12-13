@@ -43,4 +43,10 @@ def validate_config(data: dict) -> bool:
         validate_health(spec["health_endpoint"], spec["port"])
         if not spec["service"].endswith(".service"):
             raise ValueError(f"bad service {spec['service']}")
+    # Catálogo (src/registry/catalog.py): targets y aliases deben apuntar a
+    # modelos registrados. Secciones opcionales: ausentes =sin cambios.
+    for field in ("job_targets", "aliases"):
+        for key, target in (data.get(field) or {}).items():
+            if target not in data["models"]:
+                raise ValueError(f"{field}: unknown model {target!r} for {key!r}")
     return True

@@ -116,15 +116,24 @@ def _get_orchestrator():
 
 
 def _target_for_kind(kind: str, payload: dict | None = None) -> str:
-    mapping = {"video": "wan-14b", "i2v": "wan-i2v-14b", "avatar": "echomimic-v2", "image": "qwen-image"}
-    # Si el payload especifica un modelo, usarlo (permite flux-schnell, etc.)
-    if payload and payload.get("model"):
-        model = payload["model"]
-        # alias para compatibilidad con frontend
-        if model == "flux":
-            return "flux-schnell"
-        return model
-    return mapping.get(kind, "sdxl")
+    # Catálogo único (config.yaml: job_targets/aliases vía src.registry.catalog).
+    # El fallback legacy queda solo si el catálogo no puede importarse en este
+    # contexto de proceso; con catálogo, target_for_kind ya degrada a estos
+    # mismos defaults si el config no carga.
+    try:
+        from src.registry.catalog import target_for_kind
+
+        return target_for_kind(kind, payload)
+    except Exception:
+        mapping = {"video": "wan-14b", "i2v": "wan-i2v-14b", "avatar": "echomimic-v2", "image": "qwen-image"}
+        # Si el payload especifica un modelo, usarlo (permite flux-schnell, etc.)
+        if payload and payload.get("model"):
+            model = payload["model"]
+            # alias para compatibilidad con frontend
+            if model == "flux":
+                return "flux-schnell"
+            return model
+        return mapping.get(kind, "sdxl")
 
 
 QWEN_IMAGE_NEGATIVE = "blurry, distorted, deformed text, watermark, low quality"
