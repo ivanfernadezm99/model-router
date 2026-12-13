@@ -205,3 +205,59 @@ def test_validate_config_without_new_sections_still_ok():
     from src.registry.config import validate_config
 
     assert validate_config(_minimal_cfg()) is True
+
+
+# --- Probes durables del verificador independiente (S3/S5, advisory A2) -----
+
+
+def test_endpoint_every_catalog_name_desc_and_ctx(monkeypatch):
+    """S3/S5: /api/models conserva desc/ctx/default para TODOS los nombres."""
+    import web.app as webapp
+    from src.registry.catalog import args_by_name, ctx_from_args, default_model
+
+    cfg = _real_cfg()
+    names = sorted(set(cfg["models"]) | set(_golden()) | {"no-existe"})
+
+    class _Resp:
+        status_code = 200
+
+        def json(self):
+            return {"active": None, "models": [{"name": n, "active": False} for n in names]}
+
+    monkeypatch.setattr(webapp.requests, "get", lambda *a, **k: _Resp())
+    with webapp.app.test_client() as c:
+        r = c.get("/api/models")
+    assert r.status_code == 200
+    data = r.get_json()
+    by = {m["name"]: m for m in data["models"]}
+    args, golden = args_by_name(cfg), _golden()
+    for n in names:
+        if n == "no-existe":
+            assert by[n]["desc"] == "" and by[n]["ctx"] is None
+            continue
+        assert by[n]["desc"] == golden.get(n, ""), n
+        assert by[n]["ctx"] == ctx_from_args(args.get(n)), n
+    assert data["default_model"] == default_model(cfg) == cfg["defaults"]["model"]
+
+
+def test_config_declares_alias_explicitly():
+    """S2: el alias vive en config.yaml, no solo en los defaults de código."""
+    assert (_real_cfg().get("aliases") or {}).get("flux") == "flux-schnell"
+
+
+@pytest.mark.parametrize("kind", ["video", "i2v", "avatar", "image", "otro", ""])
+@pytest.mark.parametrize(
+    "payload",
+    [None, {}, {"model": ""}, {"model": "flux"}, {"model": "flux-schnell"}, {"model": "sdxl"}],
+)
+def test_worker_routing_matrix_full(kind, payload):
+    """S3: semántica legacy por par (kind, payload), sin depender del catálogo."""
+    from src.jobs import worker
+
+    by_kind = {"video": "wan-14b", "i2v": "wan-i2v-14b", "avatar": "echomimic-v2", "image": "qwen-image"}
+    if payload and payload.get("model"):
+        m = payload["model"]
+        expected = "flux-schnell" if m == "flux" else m
+    else:
+        expected = by_kind.get(kind, "sdxl")
+    assert worker._target_for_kind(kind, payload) == expected
