@@ -367,7 +367,7 @@ def ec_file_manager_proxy(subpath):
     except Exception as e:
         log.warning("[ec_file_manager_proxy] config error: %s", e)
 
-    fm_base = filemanager_cfg.get("base_url", "https://ecfilemanager.duckdns.org/api")
+    fm_base = filemanager_cfg.get("base_url", "https://filemanager.enlaceschaco.ar/api")
     target_url = f"{fm_base}/{subpath}"
     
     # Reenviar headers, omitiendo Host
@@ -793,7 +793,7 @@ def generacion_upload_to_composer():
     except Exception as e:
         log.warning("[upload-to-composer] config error: %s", e)
 
-    fm_base = filemanager_cfg.get("base_url", "https://ecfilemanager.duckdns.org/api")
+    fm_base = filemanager_cfg.get("base_url", "https://filemanager.enlaceschaco.ar/api")
     fm_app_id = filemanager_cfg.get("application_id", "")
 
     uploaded_file = request.files.get("file")
@@ -819,7 +819,7 @@ def generacion_upload_to_composer():
     data = {"isTemporary": "false", "description": ""}
 
     try:
-        resp = requests.post(upload_url, headers={"Authorization": auth}, files=files, data=data, timeout=900)
+        resp = requests.post(upload_url, headers={"Authorization": auth}, files=files, data=data, timeout=(10, 900))
         if resp.status_code in (200, 201):
             body = resp.json()
             file_id = body.get("id") or (body.get("data") or {}).get("id") or body

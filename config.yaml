@@ -437,6 +437,6 @@ defaults:
   health_interval_seconds: 2
   bind: 127.0.0.1:8000
 filemanager:
-  base_url: https://ecfilemanager.duckdns.org/api
+  base_url: https://filemanager.enlaceschaco.ar/api
   application_id: 061c9c31-3550-41d8-821c-631a6df26a1b
   service_token: ''

@@ -47,8 +47,8 @@ def test_upload_to_composer_uses_user_jwt_and_preserves_multipart_file(monkeypat
         )
 
     assert response.status_code == 200
-    assert response.get_json() == {"publicUrl": "https://ecfilemanager.duckdns.org/api/file/file-123/download"}
-    assert captured["url"] == "https://ecfilemanager.duckdns.org/api/file/application/061c9c31-3550-41d8-821c-631a6df26a1b"
+    assert response.get_json() == {"publicUrl": "https://filemanager.enlaceschaco.ar/api/file/file-123/download"}
+    assert captured["url"] == "https://filemanager.enlaceschaco.ar/api/file/application/061c9c31-3550-41d8-821c-631a6df26a1b"
     assert captured["headers"] == {"Authorization": "Bearer user-session-token"}
     assert captured["files"]["file"][0] == "generated.png"
     assert captured["files"]["file"][1] == b"generated-image-bytes"
@@ -110,9 +110,9 @@ def test_upload_uses_live_application_when_configured_id_was_removed(monkeypatch
         )
 
     assert response.status_code == 200
-    assert captured["url"] == "https://ecfilemanager.duckdns.org/api/file/application/live-pos-app"
+    assert captured["url"] == "https://filemanager.enlaceschaco.ar/api/file/application/live-pos-app"
     assert response.get_json() == {
-        "publicUrl": "https://ecfilemanager.duckdns.org/api/file/file-live/download"
+        "publicUrl": "https://filemanager.enlaceschaco.ar/api/file/file-live/download"
     }
 
 
