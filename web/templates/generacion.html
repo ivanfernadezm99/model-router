@@ -375,9 +375,117 @@ async function sendSelectedToComposer() {
     if (!publicUrls.length) {
       throw new Error('ninguna pieza se pudo subir' + (failed.length ? ' — ' + failed.join('; ') : ''));
     }
+    // Show loading screen instead of immediate redirect
     const qs = publicUrls.map(u => 'mediaUrl=' + encodeURIComponent(u)).join('&');
     const caption = items.length === 1 ? items[0].name : '';
-    const url = FRONT_URL + '/#/social-media/composer?' + qs + (caption ? '&caption=' + encodeURIComponent(caption) : '');
+    const search = window.location.search;
+    // Inject loading screen
+    const loadingHtml = `<div id="composerLoading" style="
+  position: fixed;
+  inset: 0;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  color: white;
+  font-family: system-ui, -apple-system, sans-serif;">
+  <div style="
+    background: rgba(255,255,255,0.15);
+    border-radius: 20px;
+    padding: 2rem 3rem;
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.3);
+    text-align: center;
+    max-width: 400px;
+    width: 90%;
+  ">
+    <div style="font-size: 4rem; margin-bottom: 1rem;">📊</div>
+    <h2 style="margin: 0.5rem 0; font-weight: 600;">Enviando al composer...</h2>
+    <p style="margin: 1rem 0; opacity: 0.9;">
+      Procesando {{ count }} pieza{{ '' if count == 1 else 's' }} · Estimado {{ timeout }}s
+    </p>
+    <div style="height: 8px; background: rgba(255,255,255,0.3); border-radius: 4px; overflow: hidden; margin: 1.5rem 0;">
+      <div style="
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(90deg, #ffd700, #ffffff);
+        transition: width 0.3s ease;
+      " id="loadingProgress"></div>
+    </div>
+    <p style="font-size: 0.875rem; opacity: 0.7; margin-top: 1rem;">
+      Por favor, no cierre esta pestaña mientras se procesa el contenido
+    </p>
+  </div>
+</div>`;
+    document.body.insertAdjacentHTML('afterbegin', loadingHtml);
+
+    // Estimate progress based on item count
+    let progressStep = 100 / Math.max({{ count or 1 }}, 1);
+    let currentProgress = 0;
+
+    // Animate progress bar
+    const progressInterval = setInterval(() => {
+      currentProgress += progressStep;
+      progress.style.width = Math.min(currentProgress, 100) + '%';
+      if (currentProgress >= 100) {
+        clearInterval(progressInterval);
+      }
+    }, 150);
+
+    // Auto-redirect after estimated time + buffer
+    // Base estimate: 2s startup + 0.5s per piece, max 10s
+    const baseDelay = 2000;
+    const perPieceDelay = 500;
+    const maxDelay = 10000;
+    const estimatedTime = Math.min(baseDelay + ({{ count or 1 }} - 1) * perPieceDelay, maxDelay);
+
+    setTimeout(() => {
+      // Try to navigate to POS composer
+      const frontUrl = 'https://posfrontreform-stage-prod.up.railway.app';
+      const redirectUrl = frontUrl + '/#/social-media/composer' + search;
+
+      // Show completion message
+      const loadingScreen = document.getElementById('composerLoading');
+      loadingScreen.innerHTML = `<div style="
+        background: rgba(34,177,76,0.2);
+        border-radius: 20px;
+        padding: 2rem 3rem;
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(34,177,76,0.3);
+        text-align: center;
+        max-width: 400px;
+        width: 90%;
+        color: #22c55e;
+      ">
+        <div style="font-size: 4rem; margin-bottom: 1rem;">✅</div>
+        <h2 style="margin: 0.5rem 0; font-weight: 600;">¡Listo!</h2>
+        <p style="margin: 1rem 0; opacity: 0.9;">
+          Redirigiendo al composer de POS...
+        </p>
+      </div>`;
+
+      setTimeout(() => {
+        window.location.href = redirectUrl;
+      }, 1500);
+    }, estimatedTime);
+
+    // Also listen for message from parent window if POS composer signals ready
+    window.addEventListener('message', function(e) {
+      if (e.data && e.data.type === 'composer-ready') {
+        loadingScreen.style.display = 'none';
+        window.location.href = e.data.redirectUrl;
+      }
+    });
+
+    // Prevent escape via escape key
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+      }
+    });
+
+    // Original redirect (kept as fallback if timeout doesn't fire properly)
     if (win) win.location.href = url;
     else window.open(url, '_blank');
     btn.textContent = '✅ Enviado' + (failed.length ? ' (' + failed.length + ' fallaron)' : '');
