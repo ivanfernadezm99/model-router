@@ -1,0 +1,15 @@
+{# Qwen4 native chat template - clean output without reasoning blocks #}
+{%- for message in messages %}
+    {%- if message.role == 'system' %}
+        {{ '<|im_start|>system\n' + message.content + '<|im_end|>\n' }}
+    {%- elif message.role == 'user' %}
+        {{ '<|im_start|>user\n' + message.content + '<|im_end|>\n' }}
+    {%- elif message.role == 'assistant' %}
+        {{ '<|im_start|>assistant\n' + message.content + '<|im_end|>\n' }}
+    {%- elif message.role == 'tool' %}
+        {{ '<|im_start|>tool\n' + message.content + '<|im_end|>\n' }}
+    {%- endif %}
+{%- endfor %}
+{%- if add_generation_prompt %}
+    {{ '<|im_start|>assistant\n' }}
+{%- endif %}
