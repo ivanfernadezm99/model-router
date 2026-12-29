@@ -90,6 +90,34 @@ models:
     - '8082'
     - --alias
     - local-template
+  muse-glimmer-30b:
+    service: llama-muse-glimmer-30b.service
+    port: 8082
+    health_endpoint: /health
+    vram_mb: 18000
+    args:
+    - --model
+    - /media/servidor/SSD_Extra/Modelos/Muse-Glimmer-1.5-30B-Uncensored-HauhauCS-Aggressive/Muse-Glimmer-1.5-30B-Uncensored-HauhauCS-Aggressive-Q4_K_P.gguf
+    - -ngl
+    - '99'
+    - -c
+    - '100000'
+    - -np
+    - '1'
+    - -fa
+    - 'on'
+    - -ctk
+    - q4_0
+    - -ctv
+    - q4_0
+    - --chat-template
+    - chatml
+    - --host
+    - 127.0.0.1
+    - --port
+    - '8082'
+    - --alias
+    - muse-glimmer-30b
   # XTTS-v2 (clonación de voz) bajo demanda: antes era un servicio de sistema
   # permanente con ~2GB de VRAM reservados 24/7. Ahora es unit de usuario y el
   # router lo carga solo cuando se elige en el combo "Modelo activo". Gradio
@@ -408,6 +436,7 @@ descriptions:
   qwen3-14b-190k: '🆕 Qwen3-14B-Instruct-Q4_K_M.gguf | DENSO 14B Q4 | 190K, 8 chats simultáneos. Generalista: chatbots, asistentes, redacción, razonamiento y code liviano. ~9GB pesos, ~19GB VRAM. Para code pesado preferí los coder-30b MoE. Va por gateway /v1.'
   qwen3-27b-abliterated-256k: '🔮🚀 QWEN3.8 27B ABLITERATED — TEXTO + VISIÓN JUNTOS en un solo servidor: mmproj F16 y KV en GPU, 256K ctx NATIVO (sin YaRN), ~38 tok/s de texto y ~4 s por imagen. Mandá una imagen por chat (Hermes incluido) SIN switchear: el gateway enruta `vision` y `code` a este mismo modelo. ~23GB VRAM. :8082.'
   qwen3-27b-flagship: 🆕 NUEVO MODELO INSIGNIA — Qwen3.8-27B-UD-Q4_K_S.gguf | DENSO 27B Q4_K_S | 160K + reasoning. Mejor razonamiento general que los MoE 30B y que el 14B. ~15GB pesos, ~18GB VRAM. Candidato a nuevo default. Va por gateway /v1.
+  muse-glimmer-30b: 🆕 SSD — Muse-Glimmer 1.5 30B Uncensored Q4_K_P | texto, 100K de contexto, ~17.6GB VRAM medidos con -ngl 99. El mmproj de 3.6GB no entra junto con el modelo en la RTX 3090; esta entrada es texto-only. Requiere --chat-template chatml por incompatibilidad del template Jinja incluido.
   qwen3-27b-xl: '🆕 Qwen3.8-27B-UD-Q4_K_XL.gguf | DENSO 27B Q4_K_XL | 160K sin reasoning explícito. Hermano del flagship con quant XL (~17GB): un poco más de calidad, un poco más de VRAM (~20GB). Para comparar contra el Q4_K_S. Va por gateway /v1.'
   qwen3-coder-30b-abliterated: 🆕 NUEVO UNCENSORED — Qwen3-Coder-30B-A3B-Instruct-abliterated (Huihui) Q4_K_M | MoE 30B (3B activos) | SIN FILTROS/INHIBICIONES. 100K ctx (max en VRAM 24GB), ~18GB VRAM, todo en GPU. Para code sin bloqueos. Va por gateway /v1.
   qwen3-coder-30b-abliterated-190k-ram: 🆕 NUEVO UNCENSORED — Qwen3-Coder-30B-A3B-Instruct-abliterated (Huihui) Q4_K_M | MoE 30B (3B activos) | SIN FILTROS/INHIBICIONES. 190K ctx con KV en RAM (--no-kv-offload), ~12GB VRAM + ~14GB RAM. Para contextos ultra-largos. Va por gateway /v1.

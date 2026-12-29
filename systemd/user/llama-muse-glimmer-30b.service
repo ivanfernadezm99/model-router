@@ -1,0 +1,13 @@
+[Unit]
+Description=Muse-Glimmer 1.5 30B Uncensored Q4_K_P text model (RTX 3090, 100K context)
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/home/servidor/llama.cpp/build/bin/llama-server -m /media/servidor/SSD_Extra/Modelos/Muse-Glimmer-1.5-30B-Uncensored-HauhauCS-Aggressive/Muse-Glimmer-1.5-30B-Uncensored-HauhauCS-Aggressive-Q4_K_P.gguf -ngl 99 -c 100000 -np 1 -fa on -ctk q4_0 -ctv q4_0 --chat-template chatml --host 127.0.0.1 --port 8082 --alias muse-glimmer-30b
+Restart=always
+RestartSec=5
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=default.target
