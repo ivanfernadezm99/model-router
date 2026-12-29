@@ -139,117 +139,6 @@ models:
     health_endpoint: /health
     vram_mb: 21500
     args: []
-  coder-14b-100k:
-    service: llama-code-q4.service
-    port: 8082
-    health_endpoint: /health
-    vram_mb: 14000
-    args:
-    - --model
-    - /home/servidor/Modelos/Qwen2.5-Coder-14B-Instruct-Q4_K_M.gguf
-    - -c
-    - '100000'
-    - -np
-    - '1'
-    - --ctx-size
-    - '100000'
-    - --rope-scaling
-    - yarn
-    - --yarn-orig-ctx
-    - '32768'
-    - -ctk
-    - q4_0
-    - -ctv
-    - q4_0
-    - -ngl
-    - '99'
-    - --kv-unified
-    - --flash-attn
-    - 'on'
-    - --jinja
-    - --chat-template-file
-    - /home/servidor/Descargas/model-router/templates/qwen25-coder-tools.jinja
-    - --alias
-    - local-template
-  coder-14b-150k:
-    service: llama-code-150k.service
-    port: 8082
-    health_endpoint: /health
-    vram_mb: 19000
-    args:
-    - --model
-    - /home/servidor/Modelos/Qwen2.5-Coder-14B-Instruct-Q4_K_M.gguf
-    - -c
-    - '150000'
-    - -np
-    - '1'
-    - --ctx-size
-    - '150000'
-    - --rope-scaling
-    - yarn
-    - --yarn-orig-ctx
-    - '32768'
-    - -ctk
-    - q4_0
-    - -ctv
-    - q4_0
-    - -ngl
-    - '99'
-    - --kv-unified
-    - --flash-attn
-    - 'on'
-    - --jinja
-    - --chat-template-file
-    - /home/servidor/Descargas/model-router/templates/qwen25-coder-tools.jinja
-    - --alias
-    - local-template
-  coder-14b-190k:
-    service: llama-code-190k.service
-    port: 8082
-    health_endpoint: /health
-    vram_mb: 22000
-    args:
-    - --model
-    - /home/servidor/Modelos/Qwen2.5-Coder-14B-Instruct-Q4_K_M.gguf
-    - -c
-    - '190000'
-    - -np
-    - '1'
-    - --ctx-size
-    - '190000'
-    - --rope-scaling
-    - yarn
-    - --yarn-orig-ctx
-    - '32768'
-    - -ctk
-    - q4_0
-    - -ctv
-    - q4_0
-    - -ngl
-    - '99'
-    - --kv-unified
-    - --flash-attn
-    - 'on'
-    - --jinja
-    - --chat-template-file
-    - /home/servidor/Descargas/model-router/templates/qwen25-coder-tools.jinja
-    - --alias
-    - local-template
-  coder-14b-250k-ram:
-    service: llama-code-250k-ram.service
-    port: 8082
-    health_endpoint: /health
-    vram_mb: 12000
-    args:
-    - --model
-    - /home/servidor/Modelos/Qwen2.5-Coder-14B-Instruct-Q4_K_M.gguf
-    - -c
-    - '250000'
-    - -np
-    - '1'
-    - --ctx-size
-    - '250000'
-    - --no-kv-offload
   wan-14b:
     service: wan-video.service
     port: 8189
@@ -457,10 +346,6 @@ models:
 # Catalogo unico (src/registry/catalog.py): descripciones por modelo.
 # Un `desc:` dentro de un modelo tiene precedencia sobre este mapa.
 descriptions:
-  coder-14b-100k: '🥉 PUESTO 3 OPENCODE — Qwen2.5-Coder-14B-Instruct-Q4_K_M.gguf | DENSO 14B Q4 | 100K todo en GPU. Ex-puesto 1 hasta 2026-09-18: rápido, 14GB VRAM, tool-calling Jinja pero frágil MCP (pide disculpas) y loops corregidos. Relegado. Va por gateway /v1.'
-  coder-14b-150k: Qwen2.5-Coder-14B-Instruct-Q4_K_M.gguf | DENSO 14B Q4 | 150K todo en GPU. Rápida, sin usar RAM. Va por gateway /v1.
-  coder-14b-190k: Qwen2.5-Coder-14B-Instruct-Q4_K_M.gguf | DENSO 14B Q4 | 190K todo en VRAM (~21GB). Al límite, margen ~3GB. Va por gateway /v1.
-  coder-14b-250k-ram: Qwen2.5-Coder-14B-Instruct-Q4_K_M.gguf | DENSO 14B Q4 | 250K con KV en RAM (--no-kv-offload). GPU ~11GB, KV ~14GB en RAM. Solo contextos ultra-largos, lento por PCIe y YaRN 7.6x. Va por gateway /v1.
   coder-30b-128k: '🔷 Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf | MoE 30B Q4 | 128K todo en GPU. Punto medio: más margen que 100K sin empujar a RAM como 150K/190K. ~15GB VRAM. Recomendado para OpenCode. Va por gateway /v1.'
   coder-30b-150k: 🔥 Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf | MoE 30B Q4 | 150K todo en GPU (sin offload de entrada; si falla por VRAM, agregar --no-kv-offload). ~18GB VRAM. Va por gateway /v1.
   coder-30b-190k: 🥇 PUESTO 1 OPENCODE MAX-CONTEXTO — Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf | MoE 30B Q4 | 190K todo en GPU — USA TODA LA VRAM (22GB/24GB). Determinístico temp 0.2 + DRY 0.9 + top_p 0.85 para no alucinar con YaRN 5.9x. Va por gateway /v1.
