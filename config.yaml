@@ -106,21 +106,21 @@ models:
     health_endpoint: /health
     vram_mb: 21500
     args: []
-  # YuE2-RS (Music Generation) — 4.6B MoE music LLM + VAE. Genera canciones completas con letras, estilo, estructura.
-  # Modelo: YuE2-RS-FTW-4.6B-Q8_0.gguf (Q8_0, ~4.9GB) + VAE YuE2-VAE-RS-x3_v1-F32.gguf (F32, ~803MB)
-  # Requiere llama.cpp con soporte YuE2 (fork o PR con music tokens). Puerto dedicado :8086.
+  # YuE2 (Music Generation) — YuE2-3B music LLM + mmproj (NAR + VAE). Genera canciones completas con letras, estilo, estructura.
+  # Modelo: yue2-3b.gguf (Q8_0, ~2.3GB) + mmproj-yue2-3b.gguf (BF16, ~3.1GB, NAR + VAE decoder)
+  # Build: llama.cpp-yue2 (upstream HEAD con soporte YuE2 nativo). Puerto dedicado :8086.
   yue2-music:
     service: llama-yue2-music.service
     port: 8086
     health_endpoint: /health
-    vram_mb: 7000
+    vram_mb: 12000
     args:
     - --model
-    - /media/servidor/d0a196c3-2d36-4431-b15d-8ea078ad8222/Modelos/YuE2-RS-FTW-4.6B/YuE2-RS-FTW-4.6B-Q8_0.gguf
-    - --vae
-    - /media/servidor/d0a196c3-2d36-4431-b15d-8ea078ad8222/Modelos/YuE2-RS-FTW-4.6B/VAE-RS/YuE2-VAE-RS-x3_v1-F32.gguf
+    - /home/servidor/YuE2-3B/yue2-3b.gguf
+    - --mmproj
+    - /home/servidor/YuE2-3B/mmproj-yue2-3b.gguf
     - -c
-    - '8192'
+    - '24576'
     - -np
     - '1'
     - -ngl
@@ -355,7 +355,7 @@ descriptions:
   qwen4-iq1s: 🆕 SSD — Qwen4-35B-A3B UD-IQ1_S (Unsloth Dynamic 1-bit) | MoE 35B/3B activos, 256 expertos | **256K ctx YaRN KV Q4** (-c 256000 -ctk q4_0 -ctv q4_0 --rope-scaling yarn --yarn-orig-ctx 32768), **hard limit 256K** (probado 260-320K capan), ~13.5GB VRAM (-ngl 70), ~55 tok/s. mmproj BF16 cargado (visión arquitectura presente, no probada; fallback visión Qwen2.5-VL-7B :8083). Template chat nativo Qwen4 (requiere system prompt). Build aislado llama.cpp-qwen4 (HEAD 333ab2e26 + long-context patch). Va por gateway /v1 en :8085.
   qwen3-coder-30b-abliterated-190k-ram: 🆕 NUEVO UNCENSORED — Qwen3-Coder-30B-A3B-Instruct-abliterated (Huihui) Q4_K_M | MoE 30B (3B activos) | SIN FILTROS/INHIBICIONES. 190K ctx con KV en RAM (--no-kv-offload), ~12GB VRAM + ~14GB RAM. Para contextos ultra-largos. Va por gateway /v1.
   sophon-flash-4b: '🎙️ SOPHON-REALTIME 4B FLASH — voz full-duplex: escucha mientras hablás, te interrumpe y responde en ~0,25 s; entiende tono, risas y suspiros. Una sola carga mete thinker + talker + code2wav en la GPU (CUDA MPS, ~21 GB) y levanta el gateway GPT-Live/OpenAI-Realtime en :8780. Spanish listo para conversar. Al elegirlo se descarga el LLM (VRAM exclusiva). Primera carga ~10 min por compilación de kernels; las siguientes ~5-8 min.'
-  yue2-music: '🎵 YuE2-RS (Music Gen) — MoE 4.6B Q8_0 + VAE F32 | Genera canciones completas: letras, melodía, estructura, estilo. ~7GB VRAM (Q8_0 + VAE). Contexto 8K. Modelo: YuE2-RS-FTW-4.6B-Q8_0.gguf + VAE-RS. Puerto :8086. Requiere llama.cpp con soporte YuE2 (music tokens). Va por gateway /v1.'
+  yue2-music: '🎵 YuE2 (Music Gen) — YuE2-3B Q8_0 + mmproj BF16 (NAR + VAE) | Genera canciones completas: letras, melodía, estructura, estilo (48 kHz stereo). ~12GB VRAM. Contexto 24K (default YuE2). Modelo: yue2-3b.gguf + mmproj-yue2-3b.gguf. Build: llama.cpp-yue2 (upstream HEAD). Puerto :8086. Va por gateway /v1 (/tts endpoint o /v1/audio/speech).'
   vision-7b: 🔮 Visión (legacy, archivos ya no están) — Qwen2.5-VL-7B-Instruct-q4_k_m.gguf | DENSO 7B + mmproj (1.3GB). Describe imágenes en markdown. :8083 CPU/RAM. 128K ctx.
   wan-14b: Wan2.1-T2V-14B | difusión 14B | Texto → video desde cero. Solo prompt, sin archivo.
   wan-2.2-t2v: 🆕 NUEVO Wan 2.2 T2V-A14B | MoE 14B (A14B) | Video T2V hasta 1080p, 30s, audio nativo. Corre via ComfyUI (sdxl service). ~28GB. Pesos en /media/.../Modelos/Wan2.2-T2V-A14B.

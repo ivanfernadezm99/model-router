@@ -1,10 +1,10 @@
 [Unit]
-Description=YuE2-RS Music Generation (MoE 4.6B Q8_0 + VAE, RTX 3090)
+Description=YuE2 Music Generation (YuE2-3B Q8_0 + mmproj NAR+VAE, RTX 3090)
 After=network.target
 
 [Service]
 Type=simple
-ExecStart=/home/servidor/llama.cpp-yue2/build/bin/llama-server -m /media/servidor/d0a196c3-2d36-4431-b15d-8ea078ad8222/Modelos/YuE2-RS-FTW-4.6B/YuE2-RS-FTW-4.6B-Q8_0.gguf --vae /media/servidor/d0a196c3-2d36-4431-b15d-8ea078ad8222/Modelos/YuE2-RS-FTW-4.6B/VAE-RS/YuE2-VAE-RS-x3_v1-F32.gguf -c 8192 -np 1 -ngl 99 --jinja --host 127.0.0.1 --port 8086 --alias yue2-music
+ExecStart=/home/servidor/llama.cpp-yue2/build/bin/llama-server -m /home/servidor/YuE2-3B/yue2-3b.gguf --mmproj /home/servidor/YuE2-3B/mmproj-yue2-3b.gguf -c 24576 -np 1 -ngl 99 --jinja --host 127.0.0.1 --port 8086 --alias yue2-music
 Restart=always
 RestartSec=5
 Environment=PYTHONUNBUFFERED=1
