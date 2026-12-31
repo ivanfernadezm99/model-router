@@ -36,7 +36,7 @@ MODEL_ENDPOINTS = {
 FILEMANAGER_APP_NAME = "Sistema POS - Gestión de Archivos"
 
 
-def resolve_filemanager_app_id(fm_base, configured_id, timeout=5):
+def resolve_filemanager_app_id(fm_base, configured_id, auth=None, timeout=5):
     """Return an application id that currently exists in ECFileManager.
 
     A hardcoded id can disappear when the FileManager database is rebuilt. The
@@ -44,17 +44,27 @@ def resolve_filemanager_app_id(fm_base, configured_id, timeout=5):
     ("An error occurred while saving the entity changes") because the File row
     has a foreign key to Applications. Validate the configured id and fall back
     to the newest active POS application when it is gone.
+
+    Every FileManager endpoint requires the JWT (401 without it), so the
+    Authorization header of the request must be forwarded to the lookups;
+    otherwise the configured id looks "missing" and the fallback list is empty.
+    Only a 404 means the id is gone: 401/403 mean the token is invalid and the
+    upload itself will report it.
     """
+    headers = {"Authorization": auth} if auth else {}
     if configured_id:
         try:
-            if requests.get(f"{fm_base}/application/{configured_id}", timeout=timeout).status_code == 200:
+            status = requests.get(
+                f"{fm_base}/application/{configured_id}", headers=headers, timeout=timeout
+            ).status_code
+            if status != 404:
                 return configured_id
         except requests.RequestException as exc:
             log.warning("[upload-to-composer] could not validate application_id: %s", exc)
             return configured_id
 
     try:
-        resp = requests.get(f"{fm_base}/application", timeout=timeout)
+        resp = requests.get(f"{fm_base}/application", headers=headers, timeout=timeout)
         applications = resp.json() if resp.status_code == 200 else []
     except (requests.RequestException, ValueError) as exc:
         log.warning("[upload-to-composer] could not list applications: %s", exc)
@@ -812,7 +822,7 @@ def generacion_upload_to_composer():
     # The configured id may have been removed when FileManager was rebuilt.
     # Resolve a live one before uploading, otherwise SaveChanges fails with an
     # opaque "An error occurred while saving the entity changes" on the server.
-    fm_app_id = resolve_filemanager_app_id(fm_base, fm_app_id)
+    fm_app_id = resolve_filemanager_app_id(fm_base, fm_app_id, auth=auth)
     upload_url = f"{fm_base}/file/application/{fm_app_id}"
 
     files = {"file": (uploaded_file.filename, uploaded_file.stream, uploaded_file.mimetype)}

@@ -321,11 +321,67 @@ function restoreSelection() {
   onSelectChange();
 }
 
+function isJwtExpired(token) {
+  try {
+    const part = (token || '').split('.')[1];
+    if (!part) return true;
+    const b64 = part.replace(/-/g, '+').replace(/_/g, '/');
+    const payload = JSON.parse(decodeURIComponent(atob(b64).split('').map(
+      c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)
+    ).join('')));
+    return typeof payload.exp === 'number' && payload.exp * 1000 <= Date.now();
+  } catch (_) {
+    return false;
+  }
+}
+
+function composerLoadingMarkup(count, seconds) {
+  return `<div id="composerLoading" style="
+  position: fixed;
+  inset: 0;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  color: white;
+  font-family: system-ui, -apple-system, sans-serif;">
+  <div style="
+    background: rgba(255,255,255,0.15);
+    border-radius: 20px;
+    padding: 2rem 3rem;
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.3);
+    text-align: center;
+    max-width: 400px;
+    width: 90%;
+  ">
+    <div style="font-size: 4rem; margin-bottom: 1rem;">📊</div>
+    <h2 style="margin: 0.5rem 0; font-weight: 600;">Enviando al composer...</h2>
+    <p style="margin: 1rem 0; opacity: 0.9;">
+      Procesando ${count} pieza${count === 1 ? '' : 's'} · Estimado ${seconds}s
+    </p>
+    <div style="height: 8px; background: rgba(255,255,255,0.3); border-radius: 4px; overflow: hidden; margin: 1.5rem 0;">
+      <div style="
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(90deg, #ffd700, #ffffff);
+        transition: width 0.3s ease;
+      " id="loadingProgress"></div>
+    </div>
+    <p style="font-size: 0.875rem; opacity: 0.7; margin-top: 1rem;">
+      Por favor, no cierre esta pestaña mientras se procesa el contenido
+    </p>
+  </div>
+</div>`;
+}
+
 async function sendSelectedToComposer() {
   const items = getSelected();
   if (!items.length) { alert('Seleccioná al menos una pieza.'); return; }
   let jwt = sessionStorage.getItem('posJwt');
-  if (!jwt) {
+  if (!jwt || isJwtExpired(jwt)) {
+    if (jwt) sessionStorage.removeItem('posJwt');
     try { sessionStorage.setItem('composerPendingSelection', JSON.stringify(items.map(i => i.url))); } catch (_) {}
     redirectToPOSLogin();
     return;
@@ -375,119 +431,84 @@ async function sendSelectedToComposer() {
     if (!publicUrls.length) {
       throw new Error('ninguna pieza se pudo subir' + (failed.length ? ' — ' + failed.join('; ') : ''));
     }
-    // Show loading screen instead of immediate redirect
+    // Redirect to the POS composer with every uploaded public URL.
     const qs = publicUrls.map(u => 'mediaUrl=' + encodeURIComponent(u)).join('&');
     const caption = items.length === 1 ? items[0].name : '';
-    const search = window.location.search;
-    // Inject loading screen
-    const loadingHtml = `<div id="composerLoading" style="
-  position: fixed;
-  inset: 0;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 9999;
-  color: white;
-  font-family: system-ui, -apple-system, sans-serif;">
-  <div style="
-    background: rgba(255,255,255,0.15);
-    border-radius: 20px;
-    padding: 2rem 3rem;
-    backdrop-filter: blur(10px);
-    border: 1px solid rgba(255,255,255,0.3);
-    text-align: center;
-    max-width: 400px;
-    width: 90%;
-  ">
-    <div style="font-size: 4rem; margin-bottom: 1rem;">📊</div>
-    <h2 style="margin: 0.5rem 0; font-weight: 600;">Enviando al composer...</h2>
-    <p style="margin: 1rem 0; opacity: 0.9;">
-      Procesando {{ count }} pieza{{ '' if count == 1 else 's' }} · Estimado {{ timeout }}s
-    </p>
-    <div style="height: 8px; background: rgba(255,255,255,0.3); border-radius: 4px; overflow: hidden; margin: 1.5rem 0;">
-      <div style="
-        height: 100%;
-        width: 0%;
-        background: linear-gradient(90deg, #ffd700, #ffffff);
-        transition: width 0.3s ease;
-      " id="loadingProgress"></div>
-    </div>
-    <p style="font-size: 0.875rem; opacity: 0.7; margin-top: 1rem;">
-      Por favor, no cierre esta pestaña mientras se procesa el contenido
-    </p>
-  </div>
-</div>`;
-    document.body.insertAdjacentHTML('afterbegin', loadingHtml);
+    const url = FRONT_URL + '/#/social-media/composer?' + qs + (caption ? '&caption=' + encodeURIComponent(caption) : '');
 
-    // Estimate progress based on item count
-    let progressStep = 100 / Math.max({{ count or 1 }}, 1);
-    let currentProgress = 0;
-
-    // Animate progress bar
-    const progressInterval = setInterval(() => {
-      currentProgress += progressStep;
-      progress.style.width = Math.min(currentProgress, 100) + '%';
-      if (currentProgress >= 100) {
-        clearInterval(progressInterval);
+    // Show the loading screen in the tab opened for the composer. If the
+    // browser blocked the popup, fall back to an overlay in this tab.
+    const count = items.length;
+    const estimatedTime = Math.min(2000 + (count - 1) * 500, 10000);
+    const overlayHtml = composerLoadingMarkup(count, estimatedTime / 1000);
+    let loadingDoc = null;
+    let targetWin = null;
+    if (win && !win.closed) {
+      try {
+        win.document.open();
+        win.document.write(
+          '<!doctype html><html lang="es"><head><meta charset="utf-8">' +
+          '<title>Enviando al composer…</title></head><body style="margin:0">' +
+          overlayHtml + '</body></html>'
+        );
+        win.document.close();
+        loadingDoc = win.document;
+        targetWin = win;
+      } catch (_) {
+        loadingDoc = null;
+        targetWin = null;
       }
+    }
+    const usedPopup = !!loadingDoc;
+    if (!loadingDoc) {
+      if (win && !win.closed) { try { win.close(); } catch (_) {} }
+      document.body.insertAdjacentHTML('afterbegin', overlayHtml);
+      loadingDoc = document;
+    }
+
+    // Animate the progress bar up to 100% over the estimated wait.
+    const progress = loadingDoc.getElementById('loadingProgress');
+    const ticks = Math.max(Math.round(estimatedTime / 150), 1);
+    let currentTick = 0;
+    const progressInterval = setInterval(() => {
+      currentTick += 1;
+      if (progress) {
+        progress.style.width = Math.min((currentTick / ticks) * 100, 100) + '%';
+      }
+      if (currentTick >= ticks) clearInterval(progressInterval);
     }, 150);
 
-    // Auto-redirect after estimated time + buffer
-    // Base estimate: 2s startup + 0.5s per piece, max 10s
-    const baseDelay = 2000;
-    const perPieceDelay = 500;
-    const maxDelay = 10000;
-    const estimatedTime = Math.min(baseDelay + ({{ count or 1 }} - 1) * perPieceDelay, maxDelay);
-
     setTimeout(() => {
-      // Try to navigate to POS composer
-      const frontUrl = 'https://posfrontreform-stage-prod.up.railway.app';
-      const redirectUrl = frontUrl + '/#/social-media/composer' + search;
-
-      // Show completion message
-      const loadingScreen = document.getElementById('composerLoading');
-      loadingScreen.innerHTML = `<div style="
-        background: rgba(34,177,76,0.2);
-        border-radius: 20px;
-        padding: 2rem 3rem;
-        backdrop-filter: blur(10px);
-        border: 1px solid rgba(34,177,76,0.3);
-        text-align: center;
-        max-width: 400px;
-        width: 90%;
-        color: #22c55e;
-      ">
-        <div style="font-size: 4rem; margin-bottom: 1rem;">✅</div>
-        <h2 style="margin: 0.5rem 0; font-weight: 600;">¡Listo!</h2>
-        <p style="margin: 1rem 0; opacity: 0.9;">
-          Redirigiendo al composer de POS...
-        </p>
-      </div>`;
-
+      clearInterval(progressInterval);
+      const loadingRoot = loadingDoc.getElementById('composerLoading');
+      if (loadingRoot) {
+        loadingRoot.innerHTML = `<div style="
+          background: rgba(34,177,76,0.2);
+          border-radius: 20px;
+          padding: 2rem 3rem;
+          backdrop-filter: blur(10px);
+          border: 1px solid rgba(34,177,76,0.3);
+          text-align: center;
+          max-width: 400px;
+          width: 90%;
+          color: #22c55e;
+        ">
+          <div style="font-size: 4rem; margin-bottom: 1rem;">✅</div>
+          <h2 style="margin: 0.5rem 0; font-weight: 600;">¡Listo!</h2>
+          <p style="margin: 1rem 0; opacity: 0.9;">
+            Redirigiendo al composer de POS...
+          </p>
+        </div>`;
+      }
       setTimeout(() => {
-        window.location.href = redirectUrl;
-      }, 1500);
+        if (usedPopup) {
+          if (targetWin && !targetWin.closed) targetWin.location.href = url;
+        } else {
+          window.location.href = url;
+        }
+      }, 1000);
     }, estimatedTime);
 
-    // Also listen for message from parent window if POS composer signals ready
-    window.addEventListener('message', function(e) {
-      if (e.data && e.data.type === 'composer-ready') {
-        loadingScreen.style.display = 'none';
-        window.location.href = e.data.redirectUrl;
-      }
-    });
-
-    // Prevent escape via escape key
-    document.addEventListener('keydown', function(e) {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-      }
-    });
-
-    // Original redirect (kept as fallback if timeout doesn't fire properly)
-    if (win) win.location.href = url;
-    else window.open(url, '_blank');
     btn.textContent = '✅ Enviado' + (failed.length ? ' (' + failed.length + ' fallaron)' : '');
     if (failed.length) alert('Algunas piezas fallaron:\n' + failed.join('\n'));
   } catch (e) {

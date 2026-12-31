@@ -65,7 +65,10 @@ def test_upload_uses_live_application_when_configured_id_was_removed(monkeypatch
     """
     captured = {}
 
+    get_headers = []
+
     def fake_get(url, **kwargs):
+        get_headers.append(kwargs.get("headers"))
         if url.endswith("/application/061c9c31-3550-41d8-821c-631a6df26a1b"):
             return SimpleNamespace(status_code=404)
         if url.endswith("/application"):
@@ -111,6 +114,10 @@ def test_upload_uses_live_application_when_configured_id_was_removed(monkeypatch
 
     assert response.status_code == 200
     assert captured["url"] == "https://filemanager.enlaceschaco.ar/api/file/application/live-pos-app"
+    assert get_headers == [
+        {"Authorization": "Bearer user-session-token"},
+        {"Authorization": "Bearer user-session-token"},
+    ]
     assert response.get_json() == {
         "publicUrl": "https://filemanager.enlaceschaco.ar/api/file/file-live/download"
     }
