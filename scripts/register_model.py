@@ -32,11 +32,14 @@ Validaciones:
     - uncensored es booleano estricto
     - Genera entry YAML válido y lo inserta en config.yaml ordenado alfabéticamente
     - Opcional: crea systemd unit en ~/.config/systemd/user/
+    - Agrega el health endpoint del modelo a ALLOWED en src/common/validation.py
+      (si falta, el gateway no arranca y el combo queda vacío)
 """
 
 import argparse
 import json
 import os
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -44,6 +47,7 @@ from typing import Any
 import yaml
 
 CONFIG_PATH = Path("/home/servidor/Descargas/model-router/config.yaml")
+VALIDATION_PATH = Path(__file__).resolve().parent.parent / "src" / "common" / "validation.py"
 SYSTEMD_DIR = Path.home() / ".config" / "systemd" / "user"
 LLAMA_SERVER_SYSTEM = "/usr/local/bin/llama-server"  # fallback si no hay build aislado
 
@@ -61,6 +65,51 @@ def save_config(cfg: dict) -> None:
         cfg["descriptions"] = dict(sorted(cfg["descriptions"].items()))
     with open(CONFIG_PATH, "w") as f:
         yaml.dump(cfg, f, sort_keys=False, allow_unicode=True, width=120)
+
+
+ALLOWED_RE = re.compile(r"(ALLOWED\s*=\s*\{)([^}]*?)(\})", re.DOTALL)
+
+
+def _health_key(port: int, endpoint: str) -> str:
+    if "://" in endpoint or not endpoint.startswith("/"):
+        raise ValueError(f"health endpoint rechazado: {endpoint!r}")
+    return f"127.0.0.1:{port}{endpoint}"
+
+
+def health_allowlisted(port: int, endpoint: str = "/health", validation_path: Path | None = None) -> bool:
+    """True if the model's health endpoint is already in validation.ALLOWED."""
+    path = validation_path or VALIDATION_PATH
+    key = _health_key(port, endpoint)
+    m = ALLOWED_RE.search(path.read_text())
+    if not m:
+        raise ValueError(f"ALLOWED set no encontrado en {path}")
+    body = m.group(2)
+    return f'"{key}"' in body or f"'{key}'" in body
+
+
+def ensure_health_allowlisted(port: int, endpoint: str = "/health", validation_path: Path | None = None) -> bool:
+    """Add 127.0.0.1:{port}{endpoint} to validation.ALLOWED when missing.
+
+    The gateway refuses to boot if any configured model's health endpoint is
+    not allowlisted, taking the whole combo and API down. Returns True when the
+    file was modified, False when the endpoint was already allowed.
+    """
+    path = validation_path or VALIDATION_PATH
+    key = _health_key(port, endpoint)
+    text = path.read_text()
+    m = ALLOWED_RE.search(text)
+    if not m:
+        raise ValueError(f"ALLOWED set no encontrado en {path}")
+    body = m.group(2)
+    if f'"{key}"' in body or f"'{key}'" in body:
+        return False
+    new_body = body.rstrip()
+    if new_body and not new_body.endswith(","):
+        new_body += ","
+    new_body = new_body.rstrip() + f' "{key}"'
+    new_text = text[: m.start()] + m.group(1) + new_body + m.group(3) + text[m.end():]
+    path.write_text(new_text)
+    return True
 
 
 def get_used_ports(cfg: dict) -> set[int]:
@@ -303,6 +352,9 @@ Ejemplos:
     print(f"Puntaje:       {args.score}/100")
     print(f"Descripción:   {args.desc}")
     print(f"Puerto:        {port}")
+    health_endpoint = model_entry["health_endpoint"]
+    allowlisted = health_allowlisted(port, health_endpoint)
+    print(f"Health check:  127.0.0.1:{port}{health_endpoint} ({'allowlist OK' if allowlisted else 'se agrega a ALLOWED'})")
     print(f"Systemd unit:  {args.service}")
     print(f"mmproj:        {args.mmproj or '—'}")
     print(f"Build:         {args.build or 'sistema'}")
@@ -313,6 +365,8 @@ Ejemplos:
         print("\n[DRY-RUN] No se escribe nada.")
         print("\n--- config.yaml entry ---")
         print(yaml.dump({args.name: model_entry}, sort_keys=False, allow_unicode=True))
+        if not allowlisted:
+            print(f"--- validation.py ALLOWED: se agregaría \"127.0.0.1:{port}{health_endpoint}\" ---")
         if args.create_service:
             print("--- systemd unit ---")
             print(build_systemd_unit(args, port, args.build))
@@ -324,6 +378,11 @@ Ejemplos:
         if confirm not in ("s", "si", "sí", "y", "yes"):
             print("Cancelado.")
             return 1
+
+    # Allowlist del health check: sin esto el gateway no arranca con el modelo nuevo
+    allowlist_added = ensure_health_allowlisted(port, health_endpoint)
+    if allowlist_added:
+        print(f"✅ Allowlist actualizada en {VALIDATION_PATH}: 127.0.0.1:{port}{health_endpoint}")
 
     # Agregar a config.yaml
     models[args.name] = model_entry
